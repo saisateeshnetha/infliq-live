@@ -4,8 +4,15 @@
  */
 import type { BaseQueryApi, FetchArgs, FetchBaseQueryError } from '@reduxjs/toolkit/query';
 import { createSignedToken, decodeToken, isTokenValid } from '../lib/tokenManager';
-import { USER_PROFILE } from '../models/ProfileSettingsModel';
 import type { LoginRequest, RegisterRequest, ResetPasswordRequest } from '../types';
+
+const MOCK_USER_PROFILE = {
+  name: 'Test User',
+  email: 'test@infliq.app',
+  username: 'testuser',
+  avatar: '',
+  bio: '',
+};
 
 type MockRecord = { id: string; [key: string]: unknown };
 
@@ -46,12 +53,12 @@ function createInitialCollections(): Record<string, MockRecord[]> {
 
 let collections = createInitialCollections();
 let profileState: Record<string, unknown> = {
-  id: 'usr-john-doe',
-  name: USER_PROFILE.name,
-  email: USER_PROFILE.email,
-  username: USER_PROFILE.username,
-  avatar: USER_PROFILE.avatar,
-  bio: USER_PROFILE.bio ?? '',
+  id: 'usr-test',
+  name: MOCK_USER_PROFILE.name,
+  email: MOCK_USER_PROFILE.email,
+  username: MOCK_USER_PROFILE.username,
+  avatar: MOCK_USER_PROFILE.avatar,
+  bio: MOCK_USER_PROFILE.bio,
 };
 let profileSettingsState: Record<string, unknown> = {
   language: 'en-us',
@@ -63,12 +70,12 @@ let profileSettingsState: Record<string, unknown> = {
 export function resetMockCrudStore(): void {
   collections = createInitialCollections();
   profileState = {
-    id: 'usr-john-doe',
-    name: USER_PROFILE.name,
-    email: USER_PROFILE.email,
-    username: USER_PROFILE.username,
-    avatar: USER_PROFILE.avatar,
-    bio: USER_PROFILE.bio ?? '',
+    id: 'usr-test',
+    name: MOCK_USER_PROFILE.name,
+    email: MOCK_USER_PROFILE.email,
+    username: MOCK_USER_PROFILE.username,
+    avatar: MOCK_USER_PROFILE.avatar,
+    bio: MOCK_USER_PROFILE.bio,
   };
   profileSettingsState = {
     language: 'en-us',
@@ -184,12 +191,54 @@ function handleCollectionCrud(
   return null;
 }
 
+function normalizeMockPath(rawUrl: string): string {
+  const path = rawUrl.split('?')[0];
+  if (path === '/api/users/me') return '/profile/me';
+  if (path.startsWith('/api/users/me/preferences') || path === '/api/users/me/security' || path === '/api/social/privacy') {
+    return '/profile/settings';
+  }
+  if (path.startsWith('/api/auth/sessions')) {
+    return path.replace('/api/auth/sessions', '/profile/sessions');
+  }
+  if (path.startsWith('/api/auth/')) {
+    return path.replace('/api/auth/', '/auth/');
+  }
+  if (path === '/api/posts' || path.startsWith('/api/posts/')) {
+    if (path === '/api/posts/stories') return '/feed/stories';
+    if (path === '/api/posts/shorts') return '/videos/shorts';
+    if (path === '/api/posts/vision') return '/videos/vision';
+    return path.replace('/api/posts', '/feed/posts');
+  }
+  if (path.startsWith('/api/feed/')) {
+    if (path === '/api/feed/explore') return '/explore/pins';
+    if (path === '/api/feed/shorts') return '/videos/shorts';
+    if (path === '/api/feed/vision') return '/videos/vision';
+    return '/feed/posts';
+  }
+  if (path.startsWith('/api/social/communities')) {
+    if (path === '/api/social/communities' || path === '/api/social/communities/mine') return '/community/list';
+    return path.replace('/api/social/communities', '/community');
+  }
+  if (path.startsWith('/api/engagement/posts/')) {
+    return path.replace('/api/engagement/posts/', '/feed/posts/');
+  }
+  if (path === '/api/social/requests/incoming' || path === '/api/social/requests/outgoing') {
+    return '/notifications';
+  }
+  if (path.startsWith('/api/social/requests/')) {
+    return path.replace('/api/social/requests/', '/notifications/');
+  }
+  if (path === '/api/engagement/activity') return '/notifications';
+  return path;
+}
+
 export async function resolveMockEndpoint(
-  url: string,
+  rawUrl: string,
   method: string,
   body?: unknown,
   accessToken?: string | null
 ): Promise<{ data: unknown } | { error: FetchBaseQueryError } | null> {
+  const url = normalizeMockPath(rawUrl);
   const normalizedMethod = method.toUpperCase();
 
   await new Promise((resolve) => setTimeout(resolve, 25));
@@ -200,11 +249,11 @@ export async function resolveMockEndpoint(
       return err(400, 'Identifier and password are required.');
     }
     const user = {
-      id: 'usr-john-doe',
-      name: USER_PROFILE.name,
-      email: payload.identifier.includes('@') ? payload.identifier : USER_PROFILE.email,
-      username: USER_PROFILE.username,
-      avatar: USER_PROFILE.avatar,
+      id: 'usr-test',
+      name: MOCK_USER_PROFILE.name,
+      email: payload.identifier.includes('@') ? payload.identifier : MOCK_USER_PROFILE.email,
+      username: MOCK_USER_PROFILE.username,
+      avatar: MOCK_USER_PROFILE.avatar,
       verified: true,
     };
     const access = createSignedToken(user, 'access', 60 * 60);
@@ -260,11 +309,11 @@ export async function resolveMockEndpoint(
     }
     const decoded = decodeToken(accessToken);
     return ok({
-      id: decoded?.sub || 'usr-john-doe',
-      name: USER_PROFILE.name,
-      email: decoded?.email || USER_PROFILE.email,
-      username: decoded?.username || USER_PROFILE.username,
-      avatar: USER_PROFILE.avatar,
+      id: decoded?.sub || 'usr-test',
+      name: MOCK_USER_PROFILE.name,
+      email: decoded?.email || MOCK_USER_PROFILE.email,
+      username: decoded?.username || MOCK_USER_PROFILE.username,
+      avatar: MOCK_USER_PROFILE.avatar,
       verified: true,
     });
   }

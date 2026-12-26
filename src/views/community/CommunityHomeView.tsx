@@ -4,7 +4,9 @@
  */
 import { useState } from 'react';
 import { MoreVertical, Orbit } from 'lucide-react';
+import logoSpark from '../../assets/logo-black.svg';
 import type { useCommunityController } from '../../controllers/useCommunityController';
+import { EmptyState } from '../components/common';
 
 interface CommunityHomeViewProps {
   community: ReturnType<typeof useCommunityController>;
@@ -15,6 +17,12 @@ export function CommunityHomeView({ community }: CommunityHomeViewProps) {
 
   return (
     <div className="mx-auto w-full max-w-[776px] space-y-6 px-3 py-4 sm:px-5">
+      {community.featured.length === 0 && (
+        <EmptyState
+          title="No communities yet"
+          description="Discover and join communities to see updates here."
+        />
+      )}
       {community.featured.map((group) => (
         <article
           key={group.id}
@@ -58,7 +66,11 @@ export function CommunityHomeView({ community }: CommunityHomeViewProps) {
           </div>
 
           <div className="h-[220px] sm:h-[260px] overflow-hidden rounded-[20px]">
-            <img src={group.image} alt={group.name} className="h-full w-full object-cover" />
+            <img
+              src={group.image || logoSpark}
+              alt={group.name}
+              className={`h-full w-full ${group.image ? 'object-cover' : 'object-contain p-12 bg-[#f2eefd] dark:bg-[#16132b]'}`}
+            />
           </div>
 
           <p className="mt-4 text-[14px] leading-relaxed text-[#222222] dark:text-slate-300">

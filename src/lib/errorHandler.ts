@@ -15,18 +15,29 @@ export interface AppApiError {
 export function normalizeApiError(error: unknown, fallback = 'Something went wrong.'): AppApiError {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status ?? 500;
-    const data = error.response?.data as { message?: string; code?: string } | undefined;
+    const data = error.response?.data as
+      | { error?: string; message?: string; code?: string; retryAfterSeconds?: number }
+      | undefined;
+    const baseMsg = data?.error || data?.message || error.message || fallback;
+    const msg =
+      status === 429 && data?.retryAfterSeconds
+        ? `${baseMsg} (retry in ${Math.ceil(data.retryAfterSeconds / 60)} min)`
+        : baseMsg;
     return {
       status,
-      message: data?.message || error.message || fallback,
+      message: msg,
       code: data?.code,
     };
   }
   if (typeof error === 'object' && error !== null && 'data' in error) {
-    const rtkErr = error as { status?: number; data?: { message?: string } };
+    const rtkErr = error as {
+      status?: number;
+      data?: { error?: string; message?: string; code?: string };
+    };
     return {
       status: typeof rtkErr.status === 'number' ? rtkErr.status : 500,
-      message: rtkErr.data?.message || fallback,
+      message: rtkErr.data?.error || rtkErr.data?.message || fallback,
+      code: rtkErr.data?.code,
     };
   }
   if (error instanceof Error) {

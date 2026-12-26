@@ -3,14 +3,6 @@
  * Redux Toolkit state slice and reducers for the feed module.
  */
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import {
-  BUZZ_GRID_ITEMS,
-  INITIAL_POPULAR_PROFILES,
-  INITIAL_POSTS,
-  INITIAL_REQUESTS,
-  STORIES_DATA,
-} from '../../models/FeedModel';
-import { USER_PROFILE } from '../../models/ProfileSettingsModel';
 import type {
   BuzzItem,
   FeedPost,
@@ -33,11 +25,11 @@ export interface FeedSliceState {
 }
 
 const initialState: FeedSliceState = {
-  stories: STORIES_DATA,
-  posts: INITIAL_POSTS,
-  requests: INITIAL_REQUESTS,
-  popularProfiles: INITIAL_POPULAR_PROFILES,
-  buzzItems: BUZZ_GRID_ITEMS,
+  stories: [],
+  posts: [],
+  requests: [],
+  popularProfiles: [],
+  buzzItems: [],
   activeStoryIndex: null,
   activePostModalId: null,
   activeExtraPost: null,
@@ -90,13 +82,16 @@ const feedSlice = createSlice({
         };
       }
     },
-    addCommentToPost(state, action: PayloadAction<{ postId: string; text?: string }>) {
+    addCommentToPost(
+      state,
+      action: PayloadAction<{ postId: string; text?: string; author?: string; avatar?: string }>
+    ) {
       const text = (action.payload.text ?? state.commentInput).trim();
       if (!text) return;
       const newComment = {
         id: `c-${Date.now()}`,
-        author: USER_PROFILE.name,
-        avatar: USER_PROFILE.avatar,
+        author: action.payload.author || 'You',
+        avatar: action.payload.avatar || '',
         time: 'Just now',
         text,
         likes: 0,

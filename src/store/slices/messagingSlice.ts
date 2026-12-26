@@ -3,7 +3,6 @@
  * Redux Toolkit state slice and reducers for the messaging module.
  */
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import { INITIAL_CHATS, INITIAL_NOTIFICATIONS } from '../../models/MessagingModel';
 import type { ChatThread, NotificationItem } from '../../types';
 
 export interface MessagingSliceState {
@@ -18,14 +17,14 @@ export interface MessagingSliceState {
 }
 
 const initialState: MessagingSliceState = {
-  chats: INITIAL_CHATS,
-  activeChatId: INITIAL_CHATS[0].id,
+  chats: [],
+  activeChatId: '',
   chatSearch: '',
   messageDraft: '',
   mobileThreadOpen: false,
   inVideoCall: false,
   callMuted: false,
-  notifications: INITIAL_NOTIFICATIONS,
+  notifications: [],
 };
 
 const messagingSlice = createSlice({

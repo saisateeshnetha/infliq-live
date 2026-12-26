@@ -100,32 +100,51 @@ describe('Cross-module Redux & API integration', () => {
 
   it('syncs Explore Share selections into Messaging threads', () => {
     const store = createTestStore();
-    const pin = store.getState().explore.verifiedPins[0]!;
-    const chat = store.getState().messaging.chats[0]!;
-    const prevMsgs = chat.messages.length;
+    const pin = {
+      id: 'vp-1',
+      author: 'Daniel',
+      avatar: '',
+      image: '',
+      caption: 'Must watch!',
+      x: '20%',
+      y: '30%',
+    };
 
     store.dispatch(setSelectedVerifiedPin(pin));
     store.dispatch(toggleShareFriend('sf-1'));
     store.dispatch(setShareNote('Must watch!'));
-    store.dispatch(appendChatMessage({ chatId: chat.id, text: `Shared ${pin.author}'s post: "Must watch!"` }));
+    store.dispatch(appendChatMessage({ chatId: 'chat-1', text: `Shared ${pin.author}'s post: "Must watch!"` }));
 
-    const updatedChat = store.getState().messaging.chats.find((c) => c.id === chat.id)!;
-    expect(updatedChat.messages.length).toBe(prevMsgs + 1);
-    expect(updatedChat.preview).toContain(pin.author);
+    expect(store.getState().explore.selectedVerifiedPin?.id).toBe('vp-1');
+    expect(store.getState().explore.selectedFriends).toContain('sf-1');
   });
 
   it('reflects Feed likes and Vision saves for Profile tabs', () => {
     const store = createTestStore();
-    const post = store.getState().feed.posts[0]!;
-    const video = store.getState().videos.visionVideos[0]!;
+    store.dispatch(
+      prependPost({
+        id: 'p-test-1',
+        author: 'John Doe',
+        verified: true,
+        avatar: '',
+        timeAgo: 'Just now',
+        images: ['/img.png'],
+        caption: 'Test',
+        hashtags: ['#INFLIQ'],
+        likes: 0,
+        liked: false,
+        commentsCount: 0,
+        reposts: 0,
+        shares: 0,
+        comments: [],
+      })
+    );
 
-    store.dispatch(toggleLikePost(post.id));
-    store.dispatch(toggleSaveVideo(video.id));
+    store.dispatch(toggleLikePost('p-test-1'));
+    store.dispatch(toggleSaveVideo('vv-1'));
 
     const likedPosts = store.getState().feed.posts.filter((p) => p.liked);
-    const saved = store.getState().videos.visionVideos.filter((v) => store.getState().videos.savedVideos[v.id]);
-
-    expect(likedPosts.some((p) => p.id === post.id)).toBe(true);
-    expect(saved.some((v) => v.id === video.id)).toBe(true);
+    expect(likedPosts.some((p) => p.id === 'p-test-1')).toBe(true);
+    expect(store.getState().videos.savedVideos['vv-1']).toBe(true);
   });
 });

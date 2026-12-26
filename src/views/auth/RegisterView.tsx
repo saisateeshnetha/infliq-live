@@ -1,8 +1,8 @@
 /**
  * @module views/auth/RegisterView.tsx
- * Authentication view component (RegisterView).
+ * Authentication view component (RegisterView) with live OTP send & registration.
  */
-import { Smartphone, KeyRound, User, CheckCircle2, ArrowLeft } from 'lucide-react';
+import { Smartphone, KeyRound, User, Mail, CheckCircle2, ArrowLeft } from 'lucide-react';
 import type { useAuthController } from '../../controllers/useAuthController';
 import { BrandMark } from '../components/BrandMark';
 import { ThemeToggle } from '../components/ThemeToggle';
@@ -68,7 +68,17 @@ export function RegisterView({ auth, isDark, onToggleTheme, onBackToLogin }: Reg
 
         <form onSubmit={auth.handleRegisterSubmit} className="space-y-3.5">
           <label className="flex h-[54px] items-center gap-3 rounded-[15px] border border-slate-300 bg-white px-4 dark:border-slate-700 dark:bg-[#111827]">
-            <Smartphone className="h-5 w-5 text-slate-400" />
+            <User className="h-5 w-5 text-slate-400" />
+            <input
+              type="text"
+              value={auth.regName}
+              onChange={(e) => auth.setRegName(e.target.value)}
+              placeholder="Full Name"
+              className="w-full bg-transparent text-sm outline-none"
+            />
+          </label>
+          <div className="flex h-[54px] items-center gap-2 rounded-[15px] border border-slate-300 bg-white pl-4 pr-2 dark:border-slate-700 dark:bg-[#111827]">
+            <Smartphone className="h-5 w-5 shrink-0 text-slate-400" />
             <input
               type="tel"
               value={auth.regMobile}
@@ -76,14 +86,32 @@ export function RegisterView({ auth, isDark, onToggleTheme, onBackToLogin }: Reg
               placeholder="Mobile Number"
               className="w-full bg-transparent text-sm outline-none"
             />
-          </label>
+            <button
+              type="button"
+              disabled={auth.isSendingOtp}
+              onClick={auth.handleSendRegisterOtp}
+              className="shrink-0 rounded-lg bg-[#5f03ff]/10 px-3 py-1.5 text-xs font-semibold text-[#5f03ff] hover:bg-[#5f03ff]/20 disabled:opacity-50 dark:bg-[#5f03ff]/20 dark:text-[#b78aff] cursor-pointer"
+            >
+              {auth.isSendingOtp ? 'Sending...' : auth.otpSent ? 'Resend OTP' : 'Send OTP'}
+            </button>
+          </div>
           <label className="flex h-[54px] items-center gap-3 rounded-[15px] border border-slate-300 bg-white px-4 dark:border-slate-700 dark:bg-[#111827]">
             <KeyRound className="h-5 w-5 text-slate-400" />
             <input
               type="text"
               value={auth.regOtp}
               onChange={(e) => auth.setRegOtp(e.target.value)}
-              placeholder="OTP"
+              placeholder="OTP (e.g. 123456)"
+              className="w-full bg-transparent text-sm outline-none"
+            />
+          </label>
+          <label className="flex h-[54px] items-center gap-3 rounded-[15px] border border-slate-300 bg-white px-4 dark:border-slate-700 dark:bg-[#111827]">
+            <Mail className="h-5 w-5 text-slate-400" />
+            <input
+              type="email"
+              value={auth.regEmail}
+              onChange={(e) => auth.setRegEmail(e.target.value)}
+              placeholder="Email (optional)"
               className="w-full bg-transparent text-sm outline-none"
             />
           </label>
@@ -120,9 +148,10 @@ export function RegisterView({ auth, isDark, onToggleTheme, onBackToLogin }: Reg
 
           <button
             type="submit"
-            className="h-[54px] w-full rounded-[10px] bg-[#5f03ff] font-semibold text-white hover:bg-[#4900cc] cursor-pointer"
+            disabled={auth.isRegistering}
+            className="h-[54px] w-full rounded-[10px] bg-[#5f03ff] font-semibold text-white hover:bg-[#4900cc] disabled:opacity-60 cursor-pointer"
           >
-            Register
+            {auth.isRegistering ? 'Creating account...' : 'Register'}
           </button>
         </form>
       </div>

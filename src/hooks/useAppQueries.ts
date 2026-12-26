@@ -1,6 +1,6 @@
 /**
  * @module hooks/useAppQueries.ts
- * TanStack Query CRUD queries and mutations with automatic cache invalidation.
+ * TanStack Query CRUD queries and mutations aligned with Infliq API v2.1.0.
  */
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { authRestApi } from '../api/authApi';
@@ -27,9 +27,6 @@ export const QUERY_KEYS = {
   profile: ['profile'] as const,
 };
 
-/**
- * TanStack Query hook for fetching the authenticated user profile.
- */
 export function useAuthMeQuery(enabled = true) {
   return useQuery({
     queryKey: QUERY_KEYS.authMe,
@@ -38,18 +35,15 @@ export function useAuthMeQuery(enabled = true) {
   });
 }
 
-/**
- * TanStack Query CRUD list hooks for all primary modules.
- */
 export function useModuleCrudQueries(enabled = true) {
   const feedPosts = useQuery({
     queryKey: QUERY_KEYS.feed,
-    queryFn: async () => (await feedRestApi.listPosts()).data,
+    queryFn: async () => (await feedRestApi.getHomeFeed()).data,
     enabled,
   });
-  const exploreEvents = useQuery({
+  const exploreFeed = useQuery({
     queryKey: QUERY_KEYS.explore,
-    queryFn: async () => (await exploreRestApi.listEvents()).data,
+    queryFn: async () => (await exploreRestApi.getExploreFeed()).data,
     enabled,
   });
   const videoShorts = useQuery({
@@ -62,39 +56,30 @@ export function useModuleCrudQueries(enabled = true) {
     queryFn: async () => (await communityRestApi.list()).data,
     enabled,
   });
-  const drafts = useQuery({
-    queryKey: QUERY_KEYS.creation,
-    queryFn: async () => (await creationRestApi.listDrafts()).data,
+  const notifications = useQuery({
+    queryKey: QUERY_KEYS.notifications,
+    queryFn: async () => (await messagingRestApi.listNotifications()).data,
     enabled,
   });
-  const chats = useQuery({
-    queryKey: QUERY_KEYS.messaging,
-    queryFn: async () => (await messagingRestApi.listChats()).data,
-    enabled,
-  });
-  const profileSettings = useQuery({
+  const profilePreferences = useQuery({
     queryKey: QUERY_KEYS.profile,
-    queryFn: async () => (await profileRestApi.getSettings()).data,
+    queryFn: async () => (await profileRestApi.getPreferences()).data,
     enabled,
   });
 
   return {
     feedPosts,
-    exploreEvents,
+    exploreFeed,
     videoShorts,
     communities,
-    drafts,
-    chats,
-    profileSettings,
+    notifications,
+    profilePreferences,
   };
 }
 
-/**
- * TanStack Query CRUD & action mutations wrapping centralized REST modules.
- */
 export function useModuleRestMutations() {
   const createFeedPost = useMutation({
-    mutationFn: (body: { caption: string; mediaUrl?: string; hashtags?: string[] }) =>
+    mutationFn: (body: { caption: string; type?: string; mediaIds?: string[]; hashtags?: string[] }) =>
       feedRestApi.createPost(body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.feed }),
   });
@@ -115,24 +100,13 @@ export function useModuleRestMutations() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.feed }),
   });
 
-  const createExploreEvent = useMutation({
-    mutationFn: (body: { title: string; location: string; date: string }) =>
-      exploreRestApi.createEvent(body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.explore }),
-  });
-
-  const deleteExploreEvent = useMutation({
-    mutationFn: (eventId: string) => exploreRestApi.deleteEvent(eventId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.explore }),
-  });
-
   const bookEvent = useMutation({
     mutationFn: (eventId: string) => exploreRestApi.bookEvent(eventId),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.explore }),
   });
 
   const createShort = useMutation({
-    mutationFn: (body: { title: string; videoUrl: string; tags?: string[] }) =>
+    mutationFn: (body: { caption: string; mediaIds?: string[] }) =>
       videosRestApi.createShort(body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.videos }),
   });
@@ -152,26 +126,14 @@ export function useModuleRestMutations() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.community }),
   });
 
-  const createDraft = useMutation({
-    mutationFn: (body: { postKind: string; caption: string; location?: string }) =>
-      creationRestApi.createDraft(body),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.creation }),
+  const publishPost = useMutation({
+    mutationFn: (body: { postKind: string; caption: string; location?: string; mediaId?: string }) =>
+      creationRestApi.publish(body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.feed }),
   });
 
-  const sendMessage = useMutation({
-    mutationFn: ({ chatId, text }: { chatId: string; text: string }) =>
-      messagingRestApi.sendMessage(chatId, text),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.messaging }),
-  });
-
-  const deleteMessage = useMutation({
-    mutationFn: ({ chatId, messageId }: { chatId: string; messageId: string }) =>
-      messagingRestApi.deleteMessage(chatId, messageId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.messaging }),
-  });
-
-  const updateProfileSettings = useMutation({
-    mutationFn: (body: Record<string, unknown>) => profileRestApi.updateSettings(body),
+  const updateNotificationPreferences = useMutation({
+    mutationFn: (body: Record<string, boolean>) => profileRestApi.updateNotifications(body),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.profile }),
   });
 
@@ -180,16 +142,12 @@ export function useModuleRestMutations() {
     updateFeedPost,
     deleteFeedPost,
     toggleFeedLike,
-    createExploreEvent,
-    deleteExploreEvent,
     bookEvent,
     createShort,
     likeShort,
     createCommunity,
     joinCommunity,
-    createDraft,
-    sendMessage,
-    deleteMessage,
-    updateProfileSettings,
+    publishPost,
+    updateNotificationPreferences,
   };
 }

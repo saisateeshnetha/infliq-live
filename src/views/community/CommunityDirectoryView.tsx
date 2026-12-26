@@ -18,8 +18,9 @@ import {
   Compass,
   Laptop,
 } from 'lucide-react';
+import logoSpark from '../../assets/logo-black.svg';
 import { FIGMA_ICONS } from '../../models/MediaModel';
-import { USER_PROFILE } from '../../models/ProfileSettingsModel';
+import { useAppSelector } from '../../store/hooks';
 import type { useCommunityController } from '../../controllers/useCommunityController';
 import type { CommunityItem } from '../../types';
 import { FigmaIcon } from '../components/FigmaIcon';
@@ -79,6 +80,7 @@ export function CommunityDirectoryView({
   onToggleTheme,
   onOpenNotifications,
 }: CommunityDirectoryViewProps) {
+  const authUser = useAppSelector((s) => s.auth.user);
   const regions = ['San Francisco Bay Area', 'INDIA', 'USA', 'UK', 'AUS', 'CHINA', 'JAPAN'];
 
   return (
@@ -156,9 +158,9 @@ export function CommunityDirectoryView({
             <span className="absolute top-[8px] right-[9px] h-2 w-2 rounded-full bg-[#ff049f]" />
           </button>
           <img
-            src={USER_PROFILE.avatar}
-            alt={USER_PROFILE.name}
-            className="h-[40px] w-[40px] rounded-full object-cover"
+            src={authUser?.avatar || logoSpark}
+            alt={authUser?.name || authUser?.username || 'Profile'}
+            className="h-[40px] w-[40px] rounded-full object-cover bg-[#f2eefd]"
           />
         </div>
       </header>
@@ -172,7 +174,7 @@ export function CommunityDirectoryView({
               className="overflow-hidden rounded-[22px] border border-[#e5e5ea] bg-white p-3.5 shadow-[0_2px_10px_rgba(0,0,0,0.03)] transition hover:-translate-y-0.5 hover:shadow-md dark:border-white/10 dark:bg-[#1e1d30]"
             >
               <div className="relative h-[132px] overflow-hidden rounded-[16px]">
-                <img src={c.image} alt={c.name} className="h-full w-full object-cover" />
+                <img src={c.image || logoSpark} alt={c.name} className={`h-full w-full ${c.image ? 'object-cover' : 'object-contain p-10 bg-[#f2eefd] dark:bg-[#16132b]'}`} />
                 <button
                   type="button"
                   onClick={() => community.toggleBookmarkDirectory(c.id)}
@@ -208,7 +210,7 @@ export function CommunityDirectoryView({
                     {c.members.map((m, idx) => (
                       <img
                         key={idx}
-                        src={m}
+                        src={m || logoSpark}
                         alt=""
                         className="h-6 w-6 rounded-full border border-white object-cover dark:border-[#1e1d30]"
                       />

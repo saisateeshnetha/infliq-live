@@ -84,7 +84,7 @@ export function VideosHubView({ videos }: VideosHubViewProps) {
       {isShorts ? (
         <ShortsView videos={videos} />
       ) : videos.watchingVideo ? (
-        <VisionWatchView videos={videos} />
+        <VisionWatchView key={videos.watchingVideo.id} videos={videos} />
       ) : (
         <VisionBrowseView videos={videos} />
       )}

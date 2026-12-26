@@ -46,7 +46,7 @@ export async function refreshAccessToken(): Promise<string | null> {
 
     try {
       const res = await axios.post<{ accessToken: string; expiresAt?: number }>(
-        `${ENV.apiBaseUrl}/auth/refresh`,
+        `${ENV.apiBaseUrl}/api/auth/refresh`,
         { refreshToken: session.refreshToken }
       );
       if (res.data?.accessToken) {
@@ -151,7 +151,12 @@ httpClient.interceptors.response.use(
 
     const status = error.response?.status ?? 0;
     const retryCount = original._retryCount ?? 0;
-    if ((TRANSIENT_STATUS.has(status) || !error.response) && retryCount < 2) {
+    const isAuthRoute = (original.url || '').includes('/api/auth/');
+    const shouldRetry =
+      !(status === 429 && isAuthRoute) &&
+      (TRANSIENT_STATUS.has(status) || !error.response) &&
+      retryCount < 2;
+    if (shouldRetry) {
       original._retryCount = retryCount + 1;
       const retryAfterHeader = error.response?.headers?.['retry-after'];
       const retryAfterSec = retryAfterHeader ? Number(retryAfterHeader) : NaN;

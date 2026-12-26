@@ -55,10 +55,16 @@ const authSlice = createSlice({
       state,
       action: PayloadAction<LoginResponse & { expiresAt?: number; rememberMe?: boolean }>
     ) {
+      const incomingUser = action.payload.user;
+      const normalizedUser: AuthUser = {
+        ...incomingUser,
+        avatar: incomingUser.avatar ?? '',
+        verified: incomingUser.verified ?? incomingUser.isVerified ?? false,
+      };
       state.accessToken = action.payload.accessToken;
       state.refreshToken = action.payload.refreshToken;
       state.expiresAt = action.payload.expiresAt ?? Date.now() + 3600_000;
-      state.user = action.payload.user;
+      state.user = normalizedUser;
       state.isAuthenticated = true;
       state.authError = null;
       if (typeof action.payload.rememberMe === 'boolean') {

@@ -2,7 +2,7 @@
  * @module App.tsx
  * Root application router, lazy module loading, global modal orchestration, and error boundary shell.
  */
-import { Suspense, useMemo, type ReactNode } from 'react';
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { useDebouncedValue } from './hooks/useDebouncedValue';
 import { useRealtimeSync } from './hooks/useRealtimeSync';
@@ -95,6 +95,9 @@ const MessagesInboxView = lazyWithRetry(() =>
 const SettingsLayoutView = lazyWithRetry(() =>
   import('./views/profile/SettingsLayoutView').then((m) => ({ default: m.SettingsLayoutView }))
 );
+const PublicProfileModal = lazyWithRetry(() =>
+  import('./views/profile/PublicProfileModal').then((m) => ({ default: m.PublicProfileModal }))
+);
 
 export default function App() {
   const { isDark, toggleTheme } = useThemeController();
@@ -110,8 +113,27 @@ export default function App() {
   const creation = useCreationController();
   const messaging = useMessagingController();
   const profile = useProfileSettingsController();
+  const [viewingProfileId, setViewingProfileId] = useState<string | null>(null);
   useRealtimeSync(auth.isAuthenticated, auth.accessToken);
   const debouncedQuery = useDebouncedValue(nav.searchQuery.trim().toLowerCase(), 180);
+
+  useEffect(() => {
+    const ROUTE_TITLES: Record<string, string> = {
+      [ROUTES.FEED]: 'Feed — INFLIQ',
+      [ROUTES.EXPLORE]: 'Explore — INFLIQ',
+      [ROUTES.VIDEOS]: 'Videos & Shorts — INFLIQ',
+      [ROUTES.COMMUNITY]: 'Community — INFLIQ',
+      [ROUTES.BUZZ]: 'Buzz — INFLIQ',
+      [ROUTES.MESSAGES]: 'Messages — INFLIQ',
+      [ROUTES.NOTIFICATIONS]: 'Notifications — INFLIQ',
+      [ROUTES.PROFILE]: 'Profile — INFLIQ',
+      [ROUTES.SETTINGS]: 'Settings — INFLIQ',
+      [ROUTES.LOGIN]: 'Sign In — INFLIQ',
+      [ROUTES.REGISTER]: 'Create Account — INFLIQ',
+      [ROUTES.FORGOT]: 'Reset Password — INFLIQ',
+    };
+    document.title = ROUTE_TITLES[nav.route] || 'INFLIQ — Connects in an instant';
+  }, [nav.route]);
 
   const filteredPosts = useMemo(() => {
     if (!debouncedQuery) return feed.posts;
@@ -163,7 +185,7 @@ export default function App() {
       return;
     }
     creation.setPostKind(typeId);
-    creation.setStep(typeId === 'post' ? 'dropzone' : 'editor');
+    creation.setStep('dropzone');
     nav.navigate(ROUTES.CREATE_STUDIO);
   };
 
@@ -181,6 +203,7 @@ export default function App() {
       onAcceptRequest={feed.acceptRequest}
       onDeclineRequest={feed.declineRequest}
       onToggleFollow={feed.toggleFollowProfile}
+      onOpenProfile={(userId) => setViewingProfileId(userId)}
       onViewAllRequests={() => nav.navigate(ROUTES.NOTIFICATIONS)}
     />
   ) : null;
@@ -326,6 +349,7 @@ export default function App() {
                   onOpenPostModal={(post) => feed.setActivePostModal(post)}
                   onToggleLike={feed.toggleLikePost}
                   onOpenCreateStory={() => handleSelectPostType('story')}
+                  onOpenProfile={(userId) => setViewingProfileId(userId)}
                 />
               }
             />
@@ -361,7 +385,20 @@ export default function App() {
                 )
               }
             />
-            <Route path={ROUTE_PATHS.buzz} element={<BuzzView buzzItems={feed.buzzItems} />} />
+            <Route
+              path={ROUTE_PATHS.buzz}
+              element={
+                <BuzzView
+                  buzzItems={
+                    debouncedQuery
+                      ? feed.buzzItems.filter((b) =>
+                          b.alt.toLowerCase().includes(debouncedQuery)
+                        )
+                      : feed.buzzItems
+                  }
+                />
+              }
+            />
             <Route
               path={ROUTE_PATHS.messages}
               element={
@@ -459,6 +496,10 @@ export default function App() {
 
       <PrivacyConsentBanner />
       <NetworkStatusBanner />
+      <PublicProfileModal
+        userId={viewingProfileId}
+        onClose={() => setViewingProfileId(null)}
+      />
     </Suspense>
     </AppErrorBoundary>
   );

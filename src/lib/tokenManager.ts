@@ -38,7 +38,7 @@ export function createSignedToken(
   const payload = toBase64Url(
     JSON.stringify({
       sub: user.id,
-      email: user.email,
+      email: user.email ?? '',
       username: user.username,
       iat: nowSec,
       exp: expSec,

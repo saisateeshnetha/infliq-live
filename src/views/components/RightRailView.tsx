@@ -3,9 +3,11 @@
  * Shared application shell and layout component (RightRailView).
  */
 import { X } from 'lucide-react';
+import logoBlack from '../../assets/logo-black.svg';
 import { FIGMA_ICONS, MEDIA } from '../../models/MediaModel';
 import type { FollowRequest, PopularProfile } from '../../types';
 import { FigmaIcon } from './FigmaIcon';
+import { VerifiedBadge } from './VerifiedBadge';
 
 function ConfettiAcceptedBadge() {
   return (
@@ -26,6 +28,7 @@ interface RightRailViewProps {
   onAcceptRequest: (id: string) => void;
   onDeclineRequest: (id: string) => void;
   onToggleFollow: (id: string) => void;
+  onOpenProfile?: (userId: string) => void;
   onViewAllRequests: () => void;
 }
 
@@ -35,9 +38,10 @@ export function RightRailView({
   onAcceptRequest,
   onDeclineRequest,
   onToggleFollow,
+  onOpenProfile,
   onViewAllRequests,
 }: RightRailViewProps) {
-  const pendingCount = requests.filter((r) => r.status === 'pending').length;
+  const pendingCount = requests.filter((r) => !r.accepted && r.status !== 'accepted').length;
   const visibleRequests = requests.slice(0, 3);
 
   return (
@@ -47,7 +51,7 @@ export function RightRailView({
         <div className="mb-3.5 flex items-center gap-2">
           <h3 className="text-[15px] font-bold text-black dark:text-slate-100">Requests</h3>
           <span className="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-[#ff049f] px-1.5 text-[11px] font-bold text-white">
-            {String(pendingCount ? 8 : 0).padStart(2, '0')}
+            {String(pendingCount).padStart(2, '0')}
           </span>
         </div>
 
@@ -56,9 +60,9 @@ export function RightRailView({
             <div key={req.id} className="flex items-center justify-between gap-2.5">
               <div className="flex min-w-0 items-center gap-2.5">
                 <img
-                  src={req.avatar}
+                  src={req.avatar || logoBlack}
                   alt={req.name}
-                  className="h-9 w-9 shrink-0 rounded-full object-cover"
+                  className="h-[38px] w-[38px] shrink-0 rounded-full object-cover bg-[#f2eefd]"
                 />
                 <p className="line-clamp-2 text-[12px] leading-snug text-[#666666] dark:text-slate-400">
                   <span className="font-semibold text-black dark:text-white">{req.name}</span>{' '}
@@ -110,21 +114,26 @@ export function RightRailView({
         <div className="space-y-3.5">
           {popularProfiles.map((prof) => (
             <div key={prof.id} className="flex items-center justify-between gap-2.5">
-              <div className="flex min-w-0 items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => onOpenProfile?.(prof.id)}
+                className="flex min-w-0 items-center gap-2.5 text-left cursor-pointer hover:opacity-80"
+              >
                 <img
-                  src={prof.avatar}
+                  src={prof.avatar || logoBlack}
                   alt={prof.name}
-                  className="h-9 w-9 shrink-0 rounded-full object-cover"
+                  className="h-[38px] w-[38px] shrink-0 rounded-full object-cover bg-[#f2eefd]"
                 />
                 <div className="min-w-0">
-                  <p className="truncate text-[13.5px] font-semibold text-black dark:text-slate-100">
-                    {prof.name}
+                  <p className="flex items-center gap-1 truncate text-[13.5px] font-semibold text-black dark:text-slate-100">
+                    <span className="truncate">{prof.name}</span>
+                    {prof.verified && <VerifiedBadge size={14} />}
                   </p>
                   <p className="truncate text-[11px] text-[#737373] dark:text-slate-400">
                     {prof.location}
                   </p>
                 </div>
-              </div>
+              </button>
               <button
                 type="button"
                 onClick={() => onToggleFollow(prof.id)}

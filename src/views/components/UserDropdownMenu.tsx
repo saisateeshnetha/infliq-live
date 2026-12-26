@@ -2,6 +2,7 @@
  * @module views/components/UserDropdownMenu.tsx
  * Shared application shell and layout component (UserDropdownMenu).
  */
+import { useAppTranslation } from '../../lib/i18n';
 import { FIGMA_ICONS } from '../../models/MediaModel';
 import { FigmaIcon } from './FigmaIcon';
 
@@ -11,24 +12,25 @@ interface UserDropdownMenuProps {
 }
 
 export function UserDropdownMenu({ onOpenSettings, onSignOut }: UserDropdownMenuProps) {
+  const { t } = useAppTranslation();
   const items = [
     {
-      label: 'Settings / Privacy',
+      label: t('common.settingsPrivacy', 'Settings / Privacy'),
       icon: FIGMA_ICONS.dropdownSettings,
       onClick: () => onOpenSettings('personal-info'),
     },
     {
-      label: 'Help & Support',
+      label: t('common.helpSupport', 'Help & Support'),
       icon: FIGMA_ICONS.dropdownHelp,
       onClick: () => onOpenSettings('help'),
     },
     {
-      label: 'Accessibility',
+      label: t('common.accessibility', 'Accessibility'),
       icon: FIGMA_ICONS.dropdownAccessibility,
       onClick: () => onOpenSettings('accessibility'),
     },
     {
-      label: 'Sign out',
+      label: t('common.signOut', 'Sign out'),
       icon: FIGMA_ICONS.dropdownSignout,
       onClick: onSignOut,
     },

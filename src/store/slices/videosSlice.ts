@@ -3,7 +3,7 @@
  * Redux Toolkit state slice and reducers for the videos module.
  */
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import { SHORTS_DATA, VISION_CATEGORIES, VISION_VIDEOS } from '../../models/VideosModel';
+import { VISION_CATEGORIES } from '../../models/VideosModel';
 import type { ShortItem, VisionVideo } from '../../types';
 
 export interface VideosSliceState {
@@ -22,10 +22,10 @@ export interface VideosSliceState {
 
 const initialState: VideosSliceState = {
   mode: 'shorts',
-  shorts: SHORTS_DATA,
+  shorts: [],
   currentShortIndex: 0,
   visionCategory: 'All',
-  visionVideos: VISION_VIDEOS,
+  visionVideos: [],
   categories: VISION_CATEGORIES,
   watchingVideo: null,
   followedCreators: {},
@@ -42,9 +42,11 @@ const videosSlice = createSlice({
       state.mode = action.payload;
     },
     nextShort(state) {
+      if (state.shorts.length === 0) return;
       state.currentShortIndex = (state.currentShortIndex + 1) % state.shorts.length;
     },
     prevShort(state) {
+      if (state.shorts.length === 0) return;
       state.currentShortIndex =
         (state.currentShortIndex - 1 + state.shorts.length) % state.shorts.length;
     },

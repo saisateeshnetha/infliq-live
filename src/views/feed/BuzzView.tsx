@@ -2,65 +2,62 @@
  * @module views/feed/BuzzView.tsx
  * Feed, stories, and buzz view component (BuzzView).
  */
+import { useState } from 'react';
+import Lightbox from 'yet-another-react-lightbox';
+import 'yet-another-react-lightbox/styles.css';
+import logoSpark from '../../assets/logo-black.svg';
 import type { BuzzItem } from '../../types';
+import { EmptyState } from '../components/common';
 
 interface BuzzViewProps {
   buzzItems: BuzzItem[];
 }
 
 export function BuzzView({ buzzItems }: BuzzViewProps) {
-  const b = buzzItems;
+  const [lightboxIdx, setLightboxIdx] = useState(-1);
+
+  if (buzzItems.length === 0) {
+    return (
+      <div className="mx-auto w-full max-w-[776px] px-3 py-8 sm:px-5">
+        <EmptyState
+          title="No Buzz posts yet"
+          description="Global Pulse visual highlights from creators will appear here."
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto w-full max-w-[776px] px-3 py-4 sm:px-5">
-      <div className="space-y-3">
-        {/* Row 1: 5-tile asymmetric bento matching buzz.png top */}
-        <div className="grid grid-cols-12 gap-2.5">
-          <div className="col-span-5 h-[260px] sm:h-[360px] overflow-hidden rounded-[21px]">
-            <img src={b[0]?.image} alt={b[0]?.alt} className="h-full w-full object-cover" />
-          </div>
-          <div className="col-span-7 grid grid-cols-2 gap-2.5">
-            {b.slice(1, 5).map((item) => (
-              <div key={item.id} className="h-[125px] sm:h-[175px] overflow-hidden rounded-[21px]">
-                <img src={item.image} alt={item.alt} className="h-full w-full object-cover" />
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        {buzzItems.map((item, idx) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setLightboxIdx(idx)}
+            className={`group relative overflow-hidden rounded-[21px] text-left transition hover:opacity-95 cursor-pointer ${
+              idx === 0 ? 'col-span-2 sm:col-span-2 h-[260px] sm:h-[340px]' : 'h-[160px] sm:h-[200px]'
+            }`}
+          >
+            <img
+              src={item.image || logoSpark}
+              alt={item.alt}
+              className={`h-full w-full transition duration-300 group-hover:scale-105 ${item.image ? 'object-cover' : 'object-contain p-10 bg-[#f2eefd] dark:bg-[#16132b]'}`}
+            />
+            {item.alt && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent p-3 opacity-0 transition-opacity group-hover:opacity-100">
+                <p className="line-clamp-2 text-xs font-medium text-white">{item.alt}</p>
               </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Row 2: 4-tile canyon + warm horizon + stacked purple waves matching buzz.png middle */}
-        <div className="grid grid-cols-12 gap-2.5">
-          <div className="col-span-4 h-[250px] sm:h-[348px] overflow-hidden rounded-[21px]">
-            <img src={b[5]?.image} alt={b[5]?.alt} className="h-full w-full object-cover" />
-          </div>
-          <div className="col-span-4 h-[250px] sm:h-[348px] overflow-hidden rounded-[21px]">
-            <img src={b[6]?.image} alt={b[6]?.alt} className="h-full w-full object-cover" />
-          </div>
-          <div className="col-span-4 grid grid-rows-2 gap-2.5">
-            <div className="h-[120px] sm:h-[169px] overflow-hidden rounded-[21px]">
-              <img src={b[7]?.image} alt={b[7]?.alt} className="h-full w-full object-cover" />
-            </div>
-            <div className="h-[120px] sm:h-[169px] overflow-hidden rounded-[21px]">
-              <img src={b[8]?.image} alt={b[8]?.alt} className="h-full w-full object-cover" />
-            </div>
-          </div>
-        </div>
-
-        {/* Row 3: Color Bricks + Umbrellas + Macaw matching buzz.png bottom */}
-        <div className="grid grid-cols-12 gap-2.5">
-          <div className="col-span-6 h-[210px] sm:h-[296px] overflow-hidden rounded-[21px]">
-            <img src={b[9]?.image} alt={b[9]?.alt} className="h-full w-full object-cover" />
-          </div>
-          <div className="col-span-6 grid grid-rows-2 gap-2.5">
-            <div className="h-[100px] sm:h-[143px] overflow-hidden rounded-[21px]">
-              <img src={b[10]?.image} alt={b[10]?.alt} className="h-full w-full object-cover" />
-            </div>
-            <div className="h-[100px] sm:h-[143px] overflow-hidden rounded-[21px]">
-              <img src={b[11]?.image} alt={b[11]?.alt} className="h-full w-full object-cover" />
-            </div>
-          </div>
-        </div>
+            )}
+          </button>
+        ))}
       </div>
+      <Lightbox
+        open={lightboxIdx >= 0}
+        index={lightboxIdx}
+        close={() => setLightboxIdx(-1)}
+        slides={buzzItems.map((item) => ({ src: item.image || logoSpark, alt: item.alt }))}
+      />
     </div>
   );
 }

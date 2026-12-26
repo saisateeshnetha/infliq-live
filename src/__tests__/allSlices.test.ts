@@ -46,8 +46,35 @@ describe('Auth, Messaging, Videos, Profile & UI Redux slices', () => {
   });
 
   it('appends chat messages and accepts notifications in messagingSlice', () => {
-    const initial = messagingReducer(undefined, { type: '@@INIT' });
-    const chatId = initial.chats[0]!.id;
+    const base = messagingReducer(undefined, { type: '@@INIT' });
+    const initial = {
+      ...base,
+      chats: [
+        {
+          id: 'chat-1',
+          name: 'Rizwana',
+          avatar: '',
+          preview: 'Hi',
+          time: '1m',
+          unread: 0,
+          online: true,
+          statusDot: 'green' as const,
+          messages: [{ id: 'm-1', from: 'them' as const, text: 'Hi', time: '1m' }],
+        },
+      ],
+      notifications: [
+        {
+          id: 'n-1',
+          group: 'Today' as const,
+          name: 'Alex',
+          text: 'followed you',
+          time: '1m',
+          avatar: '',
+          type: 'request' as const,
+        },
+      ],
+    };
+    const chatId = 'chat-1';
     const prevCount = initial.chats[0]!.messages.length;
 
     const switched = messagingReducer(initial, setActiveChatId(chatId));
@@ -55,29 +82,54 @@ describe('Auth, Messaging, Videos, Profile & UI Redux slices', () => {
     expect(sent.chats[0]!.messages.length).toBe(prevCount + 1);
     expect(sent.messageDraft).toBe('');
 
-    const notifId = initial.notifications[0]!.id;
-    const accepted = messagingReducer(sent, acceptNotification(notifId));
-    expect(accepted.notifications.find((n) => n.id === notifId)?.accepted).toBe(true);
+    const accepted = messagingReducer(sent, acceptNotification('n-1'));
+    expect(accepted.notifications.find((n) => n.id === 'n-1')?.accepted).toBe(true);
   });
 
   it('handles videosSlice, profileSlice, and uiSlice transitions', () => {
-    const vInit = videosReducer(undefined, { type: '@@INIT' });
+    const vBase = videosReducer(undefined, { type: '@@INIT' });
+    const vInit = {
+      ...vBase,
+      shorts: [
+        {
+          id: 'sh-1',
+          creator: 'Creator',
+          verified: true,
+          avatar: '',
+          image: '',
+          discImage: '',
+          caption: 'Short',
+          hashtag: '#INFLIQ',
+          likes: 0,
+          liked: false,
+          comments: 0,
+          reposts: 0,
+          shares: 0,
+        },
+      ],
+    };
     const vMode = videosReducer(vInit, setVideosMode('vision'));
     expect(vMode.mode).toBe('vision');
     const vCat = videosReducer(vMode, setVisionCategory('Design'));
     expect(vCat.visionCategory).toBe('Design');
-    const vLiked = videosReducer(vCat, toggleLikeShort(vInit.shorts[0]!.id));
+    const vLiked = videosReducer(vCat, toggleLikeShort('sh-1'));
     expect(vLiked.shorts[0]!.liked).toBe(true);
     const vSaved = videosReducer(vLiked, toggleSaveVideo('vv-1'));
     expect(vSaved.savedVideos['vv-1']).toBe(true);
 
-    const pInit = profileReducer(undefined, { type: '@@INIT' });
+    const pBase = profileReducer(undefined, { type: '@@INIT' });
+    const pInit = {
+      ...pBase,
+      followingList: [
+        { id: 'f-1', name: 'Alex', handle: '@alex', bio: '', verified: false, avatar: '', following: true },
+      ],
+    };
     const pToggle = profileReducer(pInit, toggleSetting('reduceMotion'));
     expect(pToggle.toggles.reduceMotion).toBe(!pInit.toggles.reduceMotion);
     const pLang = profileReducer(pToggle, setSelectedLanguage('Spanish'));
     expect(pLang.selectedLanguage).toBe('Spanish');
-    const pFollow = profileReducer(pLang, toggleFollowAccount(pInit.followingList[0]!.id));
-    expect(pFollow.followingList[0]!.following).toBe(!pInit.followingList[0]!.following);
+    const pFollow = profileReducer(pLang, toggleFollowAccount('f-1'));
+    expect(pFollow.followingList[0]!.following).toBe(false);
 
     const uInit = uiReducer(undefined, { type: '@@INIT' });
     const uDark = uiReducer(uInit, toggleThemeMode());

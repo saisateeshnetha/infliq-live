@@ -20,10 +20,16 @@ export type ThemeMode = 'light' | 'dark';
 export interface AuthUser {
   id: string;
   name: string;
-  email: string;
+  email?: string;
   username: string;
-  avatar: string;
+  avatar: string | null;
   verified?: boolean;
+  isVerified?: boolean;
+  phone?: string;
+  location?: string;
+  bio?: string;
+  accountType?: 'personal' | 'creator' | 'business';
+  accountStatus?: string;
 }
 
 export interface AuthSession {
@@ -41,20 +47,39 @@ export interface LoginRequest {
 }
 
 export interface LoginResponse {
+  success?: boolean;
   accessToken: string;
   refreshToken: string;
+  sessionId?: string;
+  twoFactorRequired?: boolean;
   user: AuthUser;
 }
 
+export interface OtpSendRequest {
+  channel: 'email' | 'phone';
+  target: string;
+  purpose: 'register' | 'reset_password' | 'login' | 'verify_contact';
+}
+
+export interface OtpVerifyRequest {
+  target: string;
+  purpose: 'register' | 'reset_password' | 'login' | 'verify_contact';
+  code: string;
+}
+
 export interface RegisterRequest {
-  mobile: string;
-  otp: string;
+  name?: string;
   username: string;
+  email?: string;
+  phone?: string;
+  mobile?: string;
+  otp?: string;
   password: string;
 }
 
 export interface ResetPasswordRequest {
   identifier?: string;
+  target?: string;
   code: string;
   password: string;
 }
@@ -96,6 +121,7 @@ export type PostLayoutType = 'five-bento' | 'four-hero' | 'three-split' | 'four-
 
 export interface FeedPost {
   id: string;
+  authorId?: string;
   author: string;
   verified: boolean;
   avatar: string;
@@ -130,6 +156,7 @@ export interface PopularProfile {
   avatar: string;
   bg?: string;
   following: boolean;
+  verified?: boolean;
 }
 
 export interface BuzzItem {
@@ -205,6 +232,7 @@ export interface ShortItem {
   verified: boolean;
   avatar: string;
   image: string;
+  streamUrl?: string;
   discImage: string;
   caption: string;
   hashtag: string;
@@ -229,6 +257,7 @@ export interface VisionVideo {
   id: string;
   title: string;
   creator: string;
+  verified?: boolean;
   subscribers: string;
   avatar: string;
   thumbnail: string;

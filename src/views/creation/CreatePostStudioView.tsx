@@ -28,9 +28,14 @@ import {
   UserPlus,
   CheckCircle2,
   SlidersHorizontal,
+  Music,
 } from 'lucide-react';
+import toast from 'react-hot-toast';
+import logoBlack from '../../assets/logo-black.svg';
 import { FIGMA_ICONS, MEDIA } from '../../models/MediaModel';
-import { USER_PROFILE } from '../../models/ProfileSettingsModel';
+import { uploadFileToS3 } from '../../services/s3UploadService';
+import { useAppSelector } from '../../store/hooks';
+import { useAuxSessionStore } from '../../store/zustandSessionStore';
 import type { useCreationController } from '../../controllers/useCreationController';
 import { BrandMark } from '../components/BrandMark';
 import { FigmaIcon } from '../components/FigmaIcon';
@@ -50,6 +55,7 @@ interface StudioHeaderRightProps {
 }
 
 function StudioHeaderRight({ isDark, onToggleTheme, onOpenNotifications }: StudioHeaderRightProps) {
+  const authUser = useAppSelector((s) => s.auth.user);
   return (
     <div className="flex items-center gap-3">
       {onToggleTheme && <ThemeToggle isDark={isDark} onToggle={onToggleTheme} compact />}
@@ -63,9 +69,9 @@ function StudioHeaderRight({ isDark, onToggleTheme, onOpenNotifications }: Studi
         <span className="absolute top-[9px] right-[10px] h-2 w-2 rounded-full bg-[#ff049f]" />
       </button>
       <img
-        src={USER_PROFILE.avatar}
-        alt={USER_PROFILE.name}
-        className="h-[42px] w-[42px] rounded-full object-cover"
+        src={authUser?.avatar || logoBlack}
+        alt={authUser?.name || authUser?.username || 'Profile'}
+        className="h-[42px] w-[42px] rounded-full object-cover bg-[#f2eefd]"
       />
     </div>
   );
@@ -86,6 +92,7 @@ export function CreatePostStudioView({
   onOpenNotifications,
   onClose,
 }: CreatePostStudioViewProps) {
+  const authUser = useAppSelector((s) => s.auth.user);
   const [fontWeight, setFontWeight] = useState('Regular');
   const [fontSize, setFontSize] = useState('42px');
   const [lineHeightLabel, setLineHeightLabel] = useState('Auto');
@@ -93,26 +100,55 @@ export function CreatePostStudioView({
   const [isBold, setIsBold] = useState(true);
   const [isItalic, setIsItalic] = useState(true);
   const [isUnderline, setIsUnderline] = useState(false);
+  const [selectedMusic, setSelectedMusic] = useState('None');
+  const [postFormat, setPostFormat] = useState<'post' | 'video' | 'short'>('post');
+  const activeFilterEngine = useAuxSessionStore((s) => s.activeFilterEngine);
+  const setActiveFilterEngine = useAuxSessionStore((s) => s.setActiveFilterEngine);
   const [textOpacity, setTextOpacity] = useState(88);
+  const [textBlendMode, setTextBlendMode] = useState<'normal' | 'multiply' | 'screen' | 'overlay'>('normal');
   const [textEffect, setTextEffect] = useState('shadow');
+  const [adjustBlur, setAdjustBlur] = useState(0);
+  const [rotationDeg, setRotationDeg] = useState(0);
+  const [audioTrimStart, setAudioTrimStart] = useState(24);
+  const [audioTrimEnd, setAudioTrimEnd] = useState(56);
+  const [audioPlaying, setAudioPlaying] = useState(false);
   const [saturation, setSaturation] = useState(105);
   const [tagInput, setTagInput] = useState('');
   const [cropMode, setCropMode] = useState(false);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [_croppedArea, setCroppedArea] = useState<Area | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   const onDrop = useCallback(
-    (acceptedFiles: File[]) => {
+    async (acceptedFiles: File[]) => {
       const file = acceptedFiles[0];
       if (!file) return;
       const previewUrl = URL.createObjectURL(file);
-      creation.setSelectedMedia({
-        id: `upload-${Date.now()}`,
-        label: file.name,
-        src: previewUrl,
-      });
-      creation.setStep('editor');
+      setIsUploading(true);
+      setUploadProgress(5);
+      try {
+        const uploaded = await uploadFileToS3(file, (pct) => setUploadProgress(pct));
+        creation.setSelectedMedia({
+          id: uploaded.mediaId || `upload-${Date.now()}`,
+          label: file.name,
+          src: uploaded.publicUrl || previewUrl,
+        });
+        toast.success('Media uploaded');
+        creation.setStep('editor');
+      } catch {
+        toast.error('Upload failed — using local preview');
+        creation.setSelectedMedia({
+          id: `upload-${Date.now()}`,
+          label: file.name,
+          src: previewUrl,
+        });
+        creation.setStep('editor');
+      } finally {
+        setIsUploading(false);
+        setUploadProgress(0);
+      }
     },
     [creation]
   );
@@ -167,25 +203,34 @@ export function CreatePostStudioView({
           >
             <input {...getInputProps()} />
             <img src={FIGMA_ICONS.typePost} alt="" className="h-[58px] w-[58px] object-contain" />
-            <p className="mt-5 text-[16px] font-medium text-black dark:text-white">
+            <p className="mt-3 text-xs font-bold uppercase tracking-wider text-[#5f03ff] dark:text-[#b794ff]">
+              {titleMap[creation.postKind] || 'Create a post'}
+            </p>
+            <p className="mt-2 text-[16px] font-medium text-black dark:text-white">
               {isDragActive ? 'Drop your media here' : 'Drag (or) Select photos & videos here'}
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
                 type="button"
+                disabled={isUploading}
                 onClick={openFilePicker}
-                className="inline-flex h-[46px] items-center gap-2.5 rounded-[12px] bg-black px-6 text-[14px] font-semibold text-white transition hover:bg-neutral-800 dark:bg-[#5f03ff] dark:hover:bg-[#4900cc] cursor-pointer"
+                className="inline-flex h-[46px] items-center gap-2.5 rounded-[12px] bg-black px-6 text-[14px] font-semibold text-white transition hover:bg-neutral-800 disabled:opacity-60 dark:bg-[#5f03ff] dark:hover:bg-[#4900cc] cursor-pointer"
               >
                 <FigmaIcon src={FIGMA_ICONS.cursorSelect} mode="mask" className="h-4 w-4 text-white" />
-                <span>Select from computer</span>
+                <span>
+                  {isUploading ? `Uploading (${uploadProgress}%)...` : 'Select from computer'}
+                </span>
               </button>
-              <button
-                type="button"
-                onClick={() => creation.setStep('editor')}
-                className="inline-flex h-[46px] items-center rounded-[12px] border border-[#d0d5dd] px-5 text-[13.5px] font-semibold text-black transition hover:border-[#5f03ff] dark:border-white/20 dark:text-white cursor-pointer"
-              >
-                Use sample media
-              </button>
+              {(creation.postKind === 'hashtag' || creation.postKind === 'verified-voice') && (
+                <button
+                  type="button"
+                  disabled={isUploading}
+                  onClick={() => creation.setStep('details')}
+                  className="inline-flex h-[46px] items-center rounded-[12px] border border-[#d0d5dd] px-5 text-[13.5px] font-semibold text-black transition hover:border-[#5f03ff] dark:border-white/20 dark:text-white cursor-pointer"
+                >
+                  {creation.postKind === 'hashtag' ? 'Write Ghost note' : 'Write Verified voice'}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -351,7 +396,21 @@ export function CreatePostStudioView({
 
             <div className="relative z-10 flex h-full w-full items-center justify-center">
               <div className="relative w-full max-w-[780px] overflow-hidden rounded-[24px] shadow-xl">
-                {cropMode ? (
+                {/\.(mp4|webm|mov)(\?|$)/i.test(creation.selectedMedia.src) ? (
+                  <video
+                    src={creation.selectedMedia.src}
+                    controls
+                    autoPlay
+                    loop
+                    muted
+                    playsInline
+                    style={{
+                      filter: `${creation.activeFilter.css === 'none' ? '' : creation.activeFilter.css} brightness(${creation.brightness}%) contrast(${creation.contrast}%) saturate(${saturation}%) blur(${adjustBlur}px)`,
+                      transform: `scale(${zoom}) rotate(${rotationDeg}deg)`,
+                    }}
+                    className="max-h-[460px] w-full object-cover transition-transform duration-150"
+                  />
+                ) : cropMode ? (
                   <div className="relative h-[420px] w-full bg-black">
                     <Cropper
                       image={creation.selectedMedia.src}
@@ -368,9 +427,10 @@ export function CreatePostStudioView({
                     src={creation.selectedMedia.src}
                     alt="Canvas Preview"
                     style={{
-                      filter: `${creation.activeFilter.css === 'none' ? '' : creation.activeFilter.css} brightness(${creation.brightness}%) contrast(${creation.contrast}%) saturate(${saturation}%)`,
+                      filter: `${creation.activeFilter.css === 'none' ? '' : creation.activeFilter.css} brightness(${creation.brightness}%) contrast(${creation.contrast}%) saturate(${saturation}%) blur(${adjustBlur}px)`,
+                      transform: `scale(${zoom}) rotate(${rotationDeg}deg)`,
                     }}
-                    className="max-h-[460px] w-full object-cover"
+                    className="max-h-[460px] w-full object-cover transition-transform duration-150"
                   />
                 )}
                 <button
@@ -394,6 +454,10 @@ export function CreatePostStudioView({
                       textAlign: creation.textAlign,
                       opacity: textOpacity / 100,
                       fontSize,
+                      lineHeight: lineHeightLabel === 'Auto' ? 1.05 : 1.35,
+                      letterSpacing: trackingLabel === '0%' ? '-0.02em' : '0.06em',
+                      fontWeight: isBold ? 800 : fontWeight === 'Regular' ? 500 : 700,
+                      mixBlendMode: textBlendMode,
                       WebkitTextStroke:
                         textEffect === 'outline' ? '1.5px rgba(0,0,0,0.75)' : undefined,
                       textShadow:
@@ -458,23 +522,56 @@ export function CreatePostStudioView({
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-black/15 dark:bg-white/20" />
 
             {/* Purple Audio Waveform with Trim Window */}
-            <div className="relative flex h-[74px] items-center justify-center gap-[4px] overflow-hidden">
-              {WAVE_BARS.map((h, i) => {
-                const inTrim = i >= 16 && i <= 32;
-                return (
-                  <span
-                    key={i}
-                    style={{ height: `${h}px` }}
-                    className={`w-[3px] rounded-full ${
-                      inTrim ? 'bg-[#5f03ff]' : 'bg-[#d5bdfc] dark:bg-[#5f03ff]/35'
-                    }`}
-                  />
-                );
-              })}
-              {/* Active Scrubber Trim Frame */}
-              <div className="pointer-events-none absolute left-[24%] right-[48%] top-0 bottom-0 rounded-[12px] border-[1.5px] border-black dark:border-white">
-                <span className="absolute top-1/2 -left-1.5 -translate-y-1/2 h-5 w-2 rounded-full bg-[#181818] dark:bg-white" />
-                <span className="absolute top-1/2 -right-1.5 -translate-y-1/2 h-5 w-2 rounded-full bg-[#181818] dark:bg-white" />
+            <div className="space-y-2">
+              <div className="relative flex h-[74px] items-center justify-center gap-[4px] overflow-hidden">
+                {WAVE_BARS.map((h, i) => {
+                  const pct = (i / WAVE_BARS.length) * 100;
+                  const inTrim = pct >= audioTrimStart && pct <= audioTrimEnd;
+                  return (
+                    <span
+                      key={i}
+                      style={{ height: `${h}px` }}
+                      className={`w-[3px] rounded-full transition-colors ${
+                        inTrim ? 'bg-[#5f03ff]' : 'bg-[#d5bdfc] dark:bg-[#5f03ff]/35'
+                      }`}
+                    />
+                  );
+                })}
+                {/* Active Scrubber Trim Frame */}
+                <div
+                  style={{ left: `${audioTrimStart}%`, right: `${100 - audioTrimEnd}%` }}
+                  className="pointer-events-none absolute top-0 bottom-0 rounded-[12px] border-[1.5px] border-black dark:border-white"
+                >
+                  <span className="absolute top-1/2 -left-1.5 -translate-y-1/2 h-5 w-2 rounded-full bg-[#181818] dark:bg-white" />
+                  <span className="absolute top-1/2 -right-1.5 -translate-y-1/2 h-5 w-2 rounded-full bg-[#181818] dark:bg-white" />
+                </div>
+              </div>
+              <div className="flex items-center gap-3 text-[11px] text-[#737373]">
+                <button
+                  type="button"
+                  onClick={() => setAudioPlaying((p) => !p)}
+                  className="rounded-full bg-[#f2eefd] px-3 py-1 font-semibold text-[#5f03ff] dark:bg-[#5f03ff]/25 dark:text-[#b794ff] cursor-pointer"
+                >
+                  {audioPlaying ? 'Pause preview' : 'Play preview'}
+                </button>
+                <input
+                  type="range"
+                  min={0}
+                  max={Math.max(10, audioTrimEnd - 15)}
+                  value={audioTrimStart}
+                  onChange={(e) => setAudioTrimStart(Number(e.target.value))}
+                  aria-label="Audio trim start"
+                  className="flex-1 accent-[#5f03ff]"
+                />
+                <input
+                  type="range"
+                  min={Math.min(90, audioTrimStart + 15)}
+                  max={100}
+                  value={audioTrimEnd}
+                  onChange={(e) => setAudioTrimEnd(Number(e.target.value))}
+                  aria-label="Audio trim end"
+                  className="flex-1 accent-[#5f03ff]"
+                />
               </div>
             </div>
 
@@ -597,7 +694,19 @@ export function CreatePostStudioView({
                   >
                     U
                   </button>
-                  <SlidersHorizontal className="h-3.5 w-3.5 text-[#555555]" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsBold(false);
+                      setIsItalic(false);
+                      setIsUnderline(false);
+                    }}
+                    title="Reset text formatting"
+                    aria-label="Reset text formatting"
+                    className="px-1 text-[#555555] hover:text-[#5f03ff] cursor-pointer"
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5" />
+                  </button>
                 </div>
               </div>
             </div>
@@ -614,10 +723,19 @@ export function CreatePostStudioView({
                   />
                   <span className="text-[#555555] dark:text-slate-300">{creation.textColor}</span>
                 </label>
-                <div className="flex items-center justify-between rounded-[10px] border border-[#e5e5ea] px-3 py-2 text-[12px] text-[#555555] dark:border-white/15 dark:text-slate-300">
-                  <span>Normal</span>
-                  <ChevronDown className="h-3.5 w-3.5" />
-                </div>
+                <select
+                  value={textBlendMode}
+                  onChange={(e) =>
+                    setTextBlendMode(e.target.value as 'normal' | 'multiply' | 'screen' | 'overlay')
+                  }
+                  aria-label="Text blend mode"
+                  className="rounded-[10px] border border-[#e5e5ea] bg-transparent px-3 py-2 text-[12px] text-[#555555] outline-none dark:border-white/15 dark:bg-[#1e1d30] dark:text-slate-300 cursor-pointer"
+                >
+                  <option value="normal">Normal</option>
+                  <option value="multiply">Multiply</option>
+                  <option value="screen">Screen</option>
+                  <option value="overlay">Overlay</option>
+                </select>
               </div>
               <input
                 type="range"
@@ -662,9 +780,30 @@ export function CreatePostStudioView({
             </div>
 
             {[
-              { label: 'Adjust', icon: Sparkles, value: 65, set: () => {} },
-              { label: 'Crop', icon: Move, value: 78, set: () => {} },
-              { label: 'Rotate', icon: RotateCw, value: 60, set: () => {} },
+              {
+                label: 'Adjust',
+                icon: Sparkles,
+                value: adjustBlur,
+                min: 0,
+                max: 8,
+                set: setAdjustBlur,
+              },
+              {
+                label: 'Crop',
+                icon: Move,
+                value: Math.round(zoom * 100),
+                min: 100,
+                max: 220,
+                set: (v: number) => setZoom(v / 100),
+              },
+              {
+                label: 'Rotate',
+                icon: RotateCw,
+                value: rotationDeg,
+                min: -45,
+                max: 45,
+                set: setRotationDeg,
+              },
               {
                 label: 'Brightness',
                 icon: Sun,
@@ -725,12 +864,12 @@ export function CreatePostStudioView({
             <div className="mb-5 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <img
-                  src={USER_PROFILE.avatar}
-                  alt={USER_PROFILE.name}
-                  className="h-11 w-11 rounded-full object-cover"
+                  src={authUser?.avatar || logoBlack}
+                  alt={authUser?.name || authUser?.username || 'Profile'}
+                  className="h-11 w-11 rounded-full object-cover bg-[#f2eefd]"
                 />
                 <span className="text-[16px] font-bold text-black dark:text-white">
-                  {USER_PROFILE.name}
+                  {authUser?.name || authUser?.username || 'INFLIQ User'}
                 </span>
               </div>
 
@@ -756,7 +895,14 @@ export function CreatePostStudioView({
                   className="w-full resize-none bg-transparent text-[14px] text-black outline-none placeholder:text-[#8e8e93] dark:text-white"
                 />
                 <div className="mt-2 flex items-center justify-between text-[#8e8e93]">
-                  <Smile className="h-4 w-4" />
+                  <button
+                    type="button"
+                    onClick={() => creation.setCaption(`${creation.caption}${creation.caption ? ' ' : ''}✨`)}
+                    aria-label="Insert sparkle emoji"
+                    className="hover:text-[#5f03ff] cursor-pointer"
+                  >
+                    <Smile className="h-4 w-4" />
+                  </button>
                   <span className="text-[12px]">{creation.caption.length}/3000</span>
                 </div>
               </div>
@@ -764,7 +910,28 @@ export function CreatePostStudioView({
 
             <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <span className="text-[14px] font-medium text-black dark:text-white">Location</span>
+                <div className="flex items-center justify-between">
+                  <span className="text-[14px] font-medium text-black dark:text-white">Location</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof navigator !== 'undefined' && navigator.geolocation) {
+                        navigator.geolocation.getCurrentPosition(
+                          (pos) =>
+                            creation.setLocation(
+                              `${pos.coords.latitude.toFixed(2)}, ${pos.coords.longitude.toFixed(2)}`
+                            ),
+                          () => creation.setLocation('San Francisco, CA')
+                        );
+                      } else {
+                        creation.setLocation('San Francisco, CA');
+                      }
+                    }}
+                    className="text-[11.5px] font-semibold text-[#5f03ff] hover:underline dark:text-[#b794ff] cursor-pointer"
+                  >
+                    Use GPS
+                  </button>
+                </div>
                 <label className="mt-1.5 flex h-[46px] items-center justify-between rounded-[12px] border border-[#d0d5dd] px-3.5 text-[13.5px] dark:border-white/15">
                   <span className="flex flex-1 items-center gap-2">
                     <MapPin className="h-4 w-4 text-[#737373]" />
@@ -796,6 +963,53 @@ export function CreatePostStudioView({
                   <ChevronDown className="h-4 w-4 text-[#737373]" />
                 </label>
               </div>
+
+              <div>
+                <span className="text-[14px] font-medium text-black dark:text-white">Music &amp; Audio</span>
+                <label className="mt-1.5 flex h-[46px] items-center gap-2 rounded-[12px] border border-[#d0d5dd] px-3.5 text-[13.5px] dark:border-white/15">
+                  <Music className="h-4 w-4 shrink-0 text-[#737373]" />
+                  <select
+                    value={selectedMusic}
+                    onChange={(e) => setSelectedMusic(e.target.value)}
+                    className="w-full bg-transparent outline-none dark:bg-[#1e1d30]"
+                  >
+                    <option value="None">No background audio</option>
+                    <option value="Sunset Lo-Fi">Sunset Lo-Fi — Chill Beats</option>
+                    <option value="Neon Pulse">Neon Pulse — Synthwave</option>
+                    <option value="Acoustic Morning">Acoustic Morning — Indie</option>
+                    <option value="Cyber Bass">Cyber Bass — Electronic</option>
+                  </select>
+                </label>
+              </div>
+
+              <div>
+                <span className="text-[14px] font-medium text-black dark:text-white">
+                  Format &amp; Filter Engine
+                </span>
+                <div className="mt-1.5 flex gap-2">
+                  <select
+                    value={postFormat}
+                    onChange={(e) => setPostFormat(e.target.value as 'post' | 'video' | 'short')}
+                    className="h-[46px] flex-1 rounded-[12px] border border-[#d0d5dd] bg-transparent px-3 text-[13px] outline-none dark:border-white/15 dark:bg-[#1e1d30]"
+                  >
+                    <option value="post">Feed Post (Image)</option>
+                    <option value="video">Vision Video</option>
+                    <option value="short">Reel / Short</option>
+                  </select>
+                  <select
+                    value={activeFilterEngine}
+                    onChange={(e) =>
+                      setActiveFilterEngine(e.target.value as 'css' | 'fabric' | 'konva' | 'pixi')
+                    }
+                    className="h-[46px] flex-1 rounded-[12px] border border-[#d0d5dd] bg-transparent px-3 text-[13px] outline-none dark:border-white/15 dark:bg-[#1e1d30]"
+                  >
+                    <option value="css">CSS Filter</option>
+                    <option value="fabric">Fabric.js</option>
+                    <option value="konva">Konva</option>
+                    <option value="pixi">PixiJS</option>
+                  </select>
+                </div>
+              </div>
             </div>
 
             <div className="my-6 border-t border-dashed border-[#d9d9d9] dark:border-white/15" />
@@ -803,11 +1017,16 @@ export function CreatePostStudioView({
             <div className="flex flex-col items-center gap-3">
               <button
                 type="button"
-                onClick={creation.publishPost}
-                className="inline-flex h-[48px] w-[156px] items-center justify-center gap-2 rounded-[12px] bg-[#5f03ff] text-[14.5px] font-semibold text-white shadow-md shadow-[#5f03ff]/25 transition hover:bg-[#4900cc] cursor-pointer"
+                disabled={creation.isPublishing}
+                onClick={async () => {
+                  await creation.publishPost();
+                  creation.setStep('dropzone');
+                  onClose();
+                }}
+                className="inline-flex h-[48px] w-[156px] items-center justify-center gap-2 rounded-[12px] bg-[#5f03ff] text-[14.5px] font-semibold text-white shadow-md shadow-[#5f03ff]/25 transition hover:bg-[#4900cc] disabled:opacity-60 cursor-pointer"
               >
                 <FigmaIcon src={FIGMA_ICONS.sendOutline} mode="mask" className="h-4 w-4 text-white" />
-                <span>Post</span>
+                <span>{creation.isPublishing ? 'Posting...' : 'Post'}</span>
               </button>
 
               {creation.publishedBanner && (

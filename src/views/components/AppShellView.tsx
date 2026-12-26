@@ -4,9 +4,11 @@
  */
 import type { ReactNode } from 'react';
 import { MessageCircle } from 'lucide-react';
+import logoBlack from '../../assets/logo-black.svg';
+import { useAppTranslation } from '../../lib/i18n';
 import { PRIMARY_NAV_ITEMS, MOBILE_TAB_ITEMS, ROUTES } from '../../models/NavigationModel';
-import { USER_PROFILE } from '../../models/ProfileSettingsModel';
 import { FIGMA_ICONS } from '../../models/MediaModel';
+import { useAppSelector } from '../../store/hooks';
 import type { ChatThread, NotificationItem, RouteId } from '../../types';
 import { BrandMark } from './BrandMark';
 import { FigmaIcon } from './FigmaIcon';
@@ -86,6 +88,8 @@ export function AppShellView({
   onSignOut,
   children,
 }: AppShellViewProps) {
+  const authUser = useAppSelector((s) => s.auth.user);
+  const { t } = useAppTranslation();
   return (
     <div className="min-h-screen bg-white text-black transition-colors dark:bg-[#0c0a1d] dark:text-slate-100">
       <a
@@ -143,7 +147,7 @@ export function AppShellView({
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={isVisionMode ? 'Search videos, creators and more' : 'Search'}
-              className="w-full bg-transparent text-[15px] font-light text-black outline-none placeholder:text-[#787878] dark:text-slate-100 dark:placeholder:text-slate-400"
+              className="w-full bg-transparent text-[14px] font-light text-black outline-none placeholder:text-[#787878] dark:text-slate-100 dark:placeholder:text-slate-400"
             />
             {isVisionMode && (
               <FigmaIcon
@@ -157,14 +161,14 @@ export function AppShellView({
           <button
             type="button"
             onClick={onOpenCreate}
-            className={`inline-flex shrink-0 items-center justify-center gap-2 bg-black font-semibold text-white transition hover:bg-neutral-800 dark:bg-[#5f03ff] dark:hover:bg-[#4900cc] cursor-pointer ${
+            className={`inline-flex shrink-0 items-center justify-center gap-2 bg-black font-medium text-white transition hover:bg-neutral-800 dark:bg-[#5f03ff] dark:hover:bg-[#4900cc] cursor-pointer ${
               isVisionMode
-                ? 'h-[44px] w-[156px] rounded-[15px] text-[14px]'
-                : 'h-[43px] w-[132px] rounded-[10px] text-[14px]'
+                ? 'h-[44px] w-[156px] rounded-[15px] text-[15px]'
+                : 'h-[43px] w-[132px] rounded-[10px] text-[16px]'
             }`}
           >
-            <FigmaIcon src={FIGMA_ICONS.plusSolid} mode="mask" className="h-[18px] w-[18px] text-white" />
-            <span>{isVisionMode ? 'Upload video' : 'New post'}</span>
+            <FigmaIcon src={FIGMA_ICONS.plusSolid} mode="mask" className="h-[20px] w-[20px] text-white" />
+            <span>{isVisionMode ? t('nav.uploadVideo', 'Upload video') : t('common.newPost', 'New post')}</span>
           </button>
         </div>
 
@@ -176,7 +180,7 @@ export function AppShellView({
             type="button"
             onClick={onToggleNotifPopover}
             aria-label="Notifications"
-            className="relative inline-flex h-[42px] w-[42px] items-center justify-center rounded-full bg-[#efefef] text-black transition hover:bg-[#e4e4e7] dark:bg-[#1e1d30] dark:text-slate-100 dark:hover:bg-[#292740] cursor-pointer"
+            className="relative inline-flex h-[43px] w-[43px] items-center justify-center rounded-full bg-[#efefef] text-black transition hover:bg-[#e4e4e7] dark:bg-[#1e1d30] dark:text-slate-100 dark:hover:bg-[#292740] cursor-pointer"
           >
             <FigmaIcon src={FIGMA_ICONS.notifBell} mode="mask" className="h-[20px] w-[18px]" />
             <span className="absolute top-[9px] right-[10px] h-2 w-2 rounded-full bg-[#ff049f]" />
@@ -186,11 +190,11 @@ export function AppShellView({
             type="button"
             onClick={onToggleUserMenu}
             aria-label="Account menu"
-            className="h-[42px] w-[42px] overflow-hidden rounded-full ring-2 ring-transparent transition hover:ring-[#5f03ff] cursor-pointer"
+            className="h-[43px] w-[43px] overflow-hidden rounded-full bg-[#f2eefd] ring-2 ring-transparent transition hover:ring-[#5f03ff] cursor-pointer"
           >
             <img
-              src={USER_PROFILE.avatar}
-              alt={USER_PROFILE.name}
+              src={authUser?.avatar || logoBlack}
+              alt={authUser?.name || authUser?.username || 'Account'}
               className="h-full w-full object-cover"
             />
           </button>
@@ -272,7 +276,7 @@ export function AppShellView({
                       }`}
                     >
                       <NavIcon id={item.id} active={active} />
-                      <span>{item.label}</span>
+                      <span>{t(`nav.${item.id}`, item.label)}</span>
                     </button>
                   );
                 })}
@@ -282,7 +286,7 @@ export function AppShellView({
                 <>
                   <div className="my-4 border-t border-dashed border-[#d0d5dd] dark:border-white/15" />
                   <h3 className="mb-2.5 px-1 text-[15px] font-bold text-black dark:text-white">
-                    Messages
+                    {t('nav.messages', 'Messages')}
                   </h3>
 
                   <div className="no-scrollbar min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
@@ -333,7 +337,7 @@ export function AppShellView({
                     className="mt-3 inline-flex h-[40px] w-full shrink-0 items-center justify-center gap-2 rounded-[8px] border border-[#d0d5dd] bg-[#f9fafb] text-[13px] font-semibold text-black transition hover:border-[#5f03ff] hover:text-[#5f03ff] dark:border-white/15 dark:bg-[#1e1d30] dark:text-slate-100 cursor-pointer"
                   >
                     <FigmaIcon src={FIGMA_ICONS.newChat} mode="mask" className="h-[18px] w-[18px]" />
-                    <span>New Chat</span>
+                    <span>{t('nav.newChat', 'New Chat')}</span>
                   </button>
                 </>
               )}
@@ -397,8 +401,8 @@ export function AppShellView({
                 }`}
               >
                 <img
-                  src={USER_PROFILE.avatar}
-                  alt={USER_PROFILE.name}
+                  src={authUser?.avatar || logoBlack}
+                  alt={authUser?.name || authUser?.username || 'Profile'}
                   className="h-full w-full object-cover"
                 />
               </button>

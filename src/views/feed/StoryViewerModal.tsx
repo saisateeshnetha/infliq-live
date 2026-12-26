@@ -8,8 +8,9 @@ import { motion } from 'framer-motion';
 import { useSwipeable } from 'react-swipeable';
 import { formatDistanceToNow } from 'date-fns';
 import { X, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import logoBlack from '../../assets/logo-black.svg';
 import { FIGMA_ICONS } from '../../models/MediaModel';
-import { USER_PROFILE } from '../../models/ProfileSettingsModel';
+import { useAppSelector } from '../../store/hooks';
 import type { StoryItem } from '../../types';
 import { FigmaIcon } from '../components/FigmaIcon';
 import { VerifiedBadge } from '../components/VerifiedBadge';
@@ -29,6 +30,7 @@ export function StoryViewerModal({
   onClose,
   onOpenCreateStory,
 }: StoryViewerModalProps) {
+  const authUser = useAppSelector((s) => s.auth.user);
   const [openedAt] = useState(() => Date.now());
   const [autoPlayStories, setAutoPlayStories] = useState(false);
   const safeIndex = activeIndex ?? 0;
@@ -82,9 +84,9 @@ export function StoryViewerModal({
           <span className="absolute top-[9px] right-[10px] h-2 w-2 rounded-full bg-[#ff049f]" />
         </button>
         <img
-          src={USER_PROFILE.avatar}
-          alt={USER_PROFILE.name}
-          className="h-[42px] w-[42px] rounded-full object-cover"
+          src={authUser?.avatar || logoBlack}
+          alt={authUser?.name || authUser?.username || 'Profile'}
+          className="h-[42px] w-[42px] rounded-full object-cover bg-[#f2eefd]"
         />
       </div>
 

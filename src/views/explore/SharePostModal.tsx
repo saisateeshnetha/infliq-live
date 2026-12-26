@@ -4,8 +4,9 @@
  */
 import { useEffect, useState } from 'react';
 import { X, ChevronLeft, ChevronRight, Check, Search } from 'lucide-react';
+import logoBlack from '../../assets/logo-black.svg';
 import { FIGMA_ICONS } from '../../models/MediaModel';
-import { USER_PROFILE } from '../../models/ProfileSettingsModel';
+import { useAppSelector } from '../../store/hooks';
 import type { ShareFriend, VerifiedPin } from '../../types';
 import { FigmaIcon } from '../components/FigmaIcon';
 import { VerifiedBadge } from '../components/VerifiedBadge';
@@ -33,6 +34,7 @@ export function SharePostModal({
   onSend,
   onClose,
 }: SharePostModalProps) {
+  const authUser = useAppSelector((s) => s.auth.user);
   const [friendSearchOpen, setFriendSearchOpen] = useState(false);
   const [friendQuery, setFriendQuery] = useState('');
 
@@ -181,7 +183,7 @@ export function SharePostModal({
 
         <div className="flex items-center gap-3 border-t border-black/10 px-6 py-4 dark:border-white/10">
           <img
-            src={USER_PROFILE.avatar}
+            src={authUser?.avatar || logoBlack}
             alt=""
             className="h-10 w-10 rounded-full object-cover"
           />

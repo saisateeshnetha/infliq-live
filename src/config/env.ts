@@ -3,8 +3,8 @@
  * Centralized runtime environment configuration for API, WebSocket, LiveKit, CDN, Maps, and Sentry.
  */
 export const ENV = {
-  apiBaseUrl: import.meta.env.VITE_API_BASE_URL || 'https://api.infliq.app/v1',
-  useMockApi: import.meta.env.VITE_USE_MOCK_API !== 'false',
+  apiBaseUrl: import.meta.env.VITE_API_BASE_URL || 'https://16.112.220.169.sslip.io',
+  useMockApi: import.meta.env.VITE_USE_MOCK_API === 'true',
   wsUrl: import.meta.env.VITE_WS_URL || 'wss://realtime.infliq.app',
   livekitUrl: import.meta.env.VITE_LIVEKIT_URL || 'wss://livekit.infliq.app',
   cdnBaseUrl: import.meta.env.VITE_CDN_BASE_URL || '',

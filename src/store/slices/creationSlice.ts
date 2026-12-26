@@ -5,12 +5,10 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import {
   AUDIO_TRACKS,
-  INITIAL_LIVE_MESSAGES,
   NEW_POST_TYPES,
   STUDIO_FILTERS,
   STUDIO_MEDIA_GALLERY,
 } from '../../models/CreationModel';
-import { USER_PROFILE } from '../../models/ProfileSettingsModel';
 import type {
   AudioTrack,
   LiveMessage,
@@ -53,14 +51,14 @@ const initialState: CreationSliceState = {
   activeFilter: STUDIO_FILTERS[8],
   brightness: 100,
   contrast: 100,
-  overlayText: 'Sample Text',
+  overlayText: '',
   textColor: '#ffffff',
   textAlign: 'center',
   selectedAudio: AUDIO_TRACKS[0],
   caption: '',
   location: '',
   publishedBanner: false,
-  liveMessages: INITIAL_LIVE_MESSAGES,
+  liveMessages: [],
   liveInput: '',
   isMuted: false,
 };
@@ -116,7 +114,7 @@ const creationSlice = createSlice({
       if (!text) return;
       state.liveMessages.push({
         id: `l-${Date.now()}`,
-        user: USER_PROFILE.name.replace(' ', ''),
+        user: 'You',
         text,
       });
       state.liveInput = '';

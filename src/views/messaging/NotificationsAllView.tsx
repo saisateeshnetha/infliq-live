@@ -39,7 +39,7 @@ export function NotificationsAllView({
           </button>
           <h1 className="text-xl font-bold text-black dark:text-white">Notifications</h1>
           <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-[#ff0379] px-2 text-xs font-bold text-white">
-            08
+            {String(notifications.length).padStart(2, '0')}
           </span>
         </div>
         <button

@@ -10,6 +10,7 @@ export {
   LOCALE_REGION_MAP,
 } from './localeFormatter';
 export { queryClient } from './queryClient';
+export { resolveMediaUrl } from './mediaUrl';
 export { generateRequestId, isSafeUrl, maskEmail, sanitizePlainText } from './security';
 export { initTelemetry, Sentry } from './sentry';
 export {

@@ -18,6 +18,7 @@ import {
   Accessibility,
   ChevronRight,
 } from 'lucide-react';
+import { useAppTranslation } from '../../lib/i18n';
 import { FIGMA_ICONS } from '../../models/MediaModel';
 import type { useProfileSettingsController } from '../../controllers/useProfileSettingsController';
 import { BrandMark } from '../components/BrandMark';
@@ -68,6 +69,7 @@ export function SettingsLayoutView({
   onToggleTheme,
   onBackToApp,
 }: SettingsLayoutViewProps) {
+  const { t } = useAppTranslation();
   return (
     <div className="min-h-screen bg-white text-black transition-colors dark:bg-[#0c0a1d] dark:text-slate-100">
       {/* Top Bar matching Settings Figma screens */}
@@ -169,7 +171,7 @@ export function SettingsLayoutView({
                           >
                             <SettingIcon name={item.icon} active={active} />
                           </span>
-                          <span>{item.label}</span>
+                          <span>{t(`settings.${item.id}`, item.label)}</span>
                         </span>
                         <ChevronRight className="h-3.5 w-3.5 md:hidden text-slate-400" />
                       </button>

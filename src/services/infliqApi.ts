@@ -1,6 +1,6 @@
 /**
  * @module services/infliqApi.ts
- * RTK Query injected CRUD and action endpoints for all application modules.
+ * RTK Query injected CRUD and action endpoints aligned with Infliq API v2.1.0.
  */
 import { baseApi } from './baseApi';
 import { API_ENDPOINTS } from '../api/endpoints';
@@ -8,6 +8,8 @@ import type {
   AuthUser,
   LoginRequest,
   LoginResponse,
+  OtpSendRequest,
+  OtpVerifyRequest,
   RegisterRequest,
   ResetPasswordRequest,
 } from '../types';
@@ -15,6 +17,20 @@ import type {
 export const infliqApi = baseApi.injectEndpoints({
   endpoints: (builder) => ({
     // ================= AUTHENTICATION =================
+    sendOtp: builder.mutation<{ success: boolean; message: string; expiresInSeconds?: number }, OtpSendRequest>({
+      query: (body) => ({
+        url: API_ENDPOINTS.AUTH.OTP_SEND,
+        method: 'POST',
+        body,
+      }),
+    }),
+    verifyOtp: builder.mutation<{ success: boolean; verified?: boolean; message?: string }, OtpVerifyRequest>({
+      query: (body) => ({
+        url: API_ENDPOINTS.AUTH.OTP_VERIFY,
+        method: 'POST',
+        body,
+      }),
+    }),
     login: builder.mutation<LoginResponse, LoginRequest>({
       query: (credentials) => ({
         url: API_ENDPOINTS.AUTH.LOGIN,
@@ -23,31 +39,56 @@ export const infliqApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Auth', 'Profile'],
     }),
-    register: builder.mutation<{ registered: boolean; message: string }, RegisterRequest>({
+    register: builder.mutation<LoginResponse & { registered?: boolean; message?: string }, RegisterRequest>({
       query: (payload) => ({
         url: API_ENDPOINTS.AUTH.REGISTER,
         method: 'POST',
-        body: payload,
+        body: {
+          name: payload.name || payload.username,
+          username: payload.username,
+          email: payload.email,
+          phone: payload.phone || payload.mobile,
+          password: payload.password,
+          otp: payload.otp,
+        },
       }),
     }),
-    resetPassword: builder.mutation<{ reset: boolean; message: string }, ResetPasswordRequest>({
+    forgotPassword: builder.mutation<{ success: boolean; message: string }, { identifier?: string; channel?: 'email' | 'phone'; target?: string }>({
       query: (payload) => ({
         url: API_ENDPOINTS.AUTH.FORGOT_PASSWORD,
         method: 'POST',
         body: payload,
       }),
     }),
-    getMe: builder.query<AuthUser, void>({
-      query: () => API_ENDPOINTS.AUTH.ME,
-      providesTags: ['Auth'],
+    resetPassword: builder.mutation<{ success?: boolean; reset?: boolean; message: string }, ResetPasswordRequest>({
+      query: (payload) => ({
+        url: API_ENDPOINTS.AUTH.RESET_PASSWORD,
+        method: 'POST',
+        body: payload,
+      }),
     }),
-    logout: builder.mutation<{ loggedOut: boolean }, void>({
+    changePassword: builder.mutation<{ success: boolean; message?: string }, { currentPassword: string; newPassword: string }>({
+      query: (body) => ({
+        url: API_ENDPOINTS.AUTH.CHANGE_PASSWORD,
+        method: 'POST',
+        body,
+      }),
+    }),
+    getMe: builder.query<{ success?: boolean; user?: AuthUser } | AuthUser, void>({
+      query: () => API_ENDPOINTS.USERS.ME,
+      providesTags: ['Auth', 'Profile'],
+    }),
+    getPublicUser: builder.query<{ success?: boolean; user?: AuthUser }, string>({
+      query: (userId) => API_ENDPOINTS.USERS.BY_ID(userId),
+      providesTags: ['Profile'],
+    }),
+    logout: builder.mutation<{ success?: boolean; loggedOut?: boolean }, void>({
       query: () => ({
         url: API_ENDPOINTS.AUTH.LOGOUT,
         method: 'POST',
       }),
     }),
-    refreshToken: builder.mutation<{ accessToken: string; expiresAt?: number }, { refreshToken: string }>({
+    refreshToken: builder.mutation<{ accessToken: string; refreshToken?: string; expiresAt?: number }, { refreshToken: string }>({
       query: (body) => ({
         url: API_ENDPOINTS.AUTH.REFRESH,
         method: 'POST',
@@ -55,22 +96,45 @@ export const infliqApi = baseApi.injectEndpoints({
       }),
     }),
 
-    // ================= FEED & BUZZ CRUD =================
-    getFeedPosts: builder.query<unknown[], void>({
-      query: () => API_ENDPOINTS.FEED.POSTS,
+    // ================= FEED, POSTS & ENGAGEMENT =================
+    getHomeFeed: builder.query<{ success?: boolean; posts?: unknown[] }, void>({
+      query: () => API_ENDPOINTS.FEED.HOME,
       providesTags: ['Feed'],
     }),
-    createFeedPost: builder.mutation<unknown, { caption: string; mediaUrl?: string; hashtags?: string[] }>({
+    getVerifiedFeed: builder.query<{ success?: boolean; posts?: unknown[] }, void>({
+      query: () => API_ENDPOINTS.FEED.VERIFIED,
+      providesTags: ['Feed'],
+    }),
+    getGlobalPulseFeed: builder.query<{ success?: boolean; posts?: unknown[] }, void>({
+      query: () => API_ENDPOINTS.FEED.GLOBAL_PULSE,
+      providesTags: ['Feed'],
+    }),
+    getGhostNotesFeed: builder.query<{ success?: boolean; posts?: unknown[] }, void>({
+      query: () => API_ENDPOINTS.FEED.GHOST_NOTES,
+      providesTags: ['Feed'],
+    }),
+    getStories: builder.query<{ success?: boolean; stories?: unknown[] }, void>({
+      query: () => API_ENDPOINTS.POSTS.STORIES,
+      providesTags: ['Feed'],
+    }),
+    getFeedPosts: builder.query<{ success?: boolean; posts?: unknown[] }, { type?: string; communityId?: string; authorId?: string } | void>({
+      query: (params) => ({
+        url: API_ENDPOINTS.POSTS.BASE,
+        params: params || undefined,
+      }),
+      providesTags: ['Feed'],
+    }),
+    createFeedPost: builder.mutation<unknown, { type?: string; caption: string; visibility?: string; mediaIds?: string[]; communityId?: string }>({
       query: (body) => ({
-        url: API_ENDPOINTS.FEED.POSTS,
+        url: API_ENDPOINTS.POSTS.BASE,
         method: 'POST',
         body,
       }),
       invalidatesTags: ['Feed'],
     }),
-    updateFeedPost: builder.mutation<unknown, { postId: string; caption?: string; hashtags?: string[] }>({
+    updateFeedPost: builder.mutation<unknown, { postId: string; caption?: string; archived?: boolean }>({
       query: ({ postId, ...body }) => ({
-        url: API_ENDPOINTS.FEED.POST_BY_ID(postId),
+        url: API_ENDPOINTS.POSTS.BY_ID(postId),
         method: 'PATCH',
         body,
       }),
@@ -78,129 +142,104 @@ export const infliqApi = baseApi.injectEndpoints({
     }),
     deleteFeedPost: builder.mutation<unknown, { postId: string }>({
       query: ({ postId }) => ({
-        url: API_ENDPOINTS.FEED.POST_BY_ID(postId),
+        url: API_ENDPOINTS.POSTS.BY_ID(postId),
         method: 'DELETE',
       }),
       invalidatesTags: ['Feed'],
     }),
-    syncFeedLike: builder.mutation<unknown, { postId: string }>({
+    incrementPostView: builder.mutation<unknown, { postId: string }>({
       query: ({ postId }) => ({
-        url: API_ENDPOINTS.FEED.LIKE(postId),
+        url: API_ENDPOINTS.POSTS.VIEW(postId),
         method: 'POST',
+      }),
+    }),
+    syncFeedLike: builder.mutation<unknown, { postId: string; unlike?: boolean }>({
+      query: ({ postId, unlike }) => ({
+        url: API_ENDPOINTS.ENGAGEMENT.LIKE(postId),
+        method: unlike ? 'DELETE' : 'POST',
       }),
       invalidatesTags: ['Feed'],
     }),
-    syncFeedComment: builder.mutation<unknown, { postId: string; text: string }>({
-      query: ({ postId, text }) => ({
-        url: API_ENDPOINTS.FEED.COMMENTS(postId),
+    syncFeedComment: builder.mutation<unknown, { postId: string; text: string; parentId?: string }>({
+      query: ({ postId, text, parentId }) => ({
+        url: API_ENDPOINTS.ENGAGEMENT.COMMENTS(postId),
         method: 'POST',
-        body: { text },
+        body: { text, parentId },
       }),
       invalidatesTags: ['Feed'],
     }),
-    syncFollowProfile: builder.mutation<unknown, { profileId: string }>({
-      query: ({ profileId }) => ({
-        url: API_ENDPOINTS.FEED.FOLLOW_PROFILE(profileId),
-        method: 'POST',
+    getPostComments: builder.query<{ success?: boolean; comments?: unknown[] }, { postId: string; sort?: 'top' | 'newest' }>({
+      query: ({ postId, sort }) => ({
+        url: API_ENDPOINTS.ENGAGEMENT.COMMENTS(postId),
+        params: sort ? { sort } : undefined,
+      }),
+      providesTags: ['Feed'],
+    }),
+    syncFollowProfile: builder.mutation<unknown, { profileId: string; unfollow?: boolean }>({
+      query: ({ profileId, unfollow }) => ({
+        url: API_ENDPOINTS.SOCIAL.FOLLOW(profileId),
+        method: unfollow ? 'DELETE' : 'POST',
       }),
       invalidatesTags: ['Feed', 'Profile'],
     }),
 
-    // ================= EXPLORE CRUD =================
-    getExplorePins: builder.query<unknown[], void>({
-      query: () => API_ENDPOINTS.EXPLORE.PINS,
+    // ================= EXPLORE =================
+    getExploreFeed: builder.query<{ success?: boolean; posts?: unknown[] }, { tab?: string; category?: string } | void>({
+      query: (params) => ({
+        url: API_ENDPOINTS.FEED.EXPLORE,
+        params: params || undefined,
+      }),
       providesTags: ['Explore'],
-    }),
-    getExploreEvents: builder.query<unknown[], void>({
-      query: () => API_ENDPOINTS.EXPLORE.EVENTS,
-      providesTags: ['Explore'],
-    }),
-    createExploreEvent: builder.mutation<unknown, { title: string; location: string; date: string }>({
-      query: (body) => ({
-        url: API_ENDPOINTS.EXPLORE.EVENTS,
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['Explore'],
-    }),
-    updateExploreEvent: builder.mutation<unknown, { eventId: string; title?: string; location?: string; date?: string }>({
-      query: ({ eventId, ...body }) => ({
-        url: API_ENDPOINTS.EXPLORE.EVENT_BY_ID(eventId),
-        method: 'PATCH',
-        body,
-      }),
-      invalidatesTags: ['Explore'],
-    }),
-    deleteExploreEvent: builder.mutation<unknown, { eventId: string }>({
-      query: ({ eventId }) => ({
-        url: API_ENDPOINTS.EXPLORE.EVENT_BY_ID(eventId),
-        method: 'DELETE',
-      }),
-      invalidatesTags: ['Explore'],
     }),
     bookExploreEvent: builder.mutation<unknown, { eventId: string }>({
       query: ({ eventId }) => ({
-        url: API_ENDPOINTS.EXPLORE.BOOK_EVENT(eventId),
+        url: API_ENDPOINTS.ENGAGEMENT.SAVE(eventId),
         method: 'POST',
       }),
       invalidatesTags: ['Explore'],
     }),
-    shareExplorePost: builder.mutation<unknown, { pinId: string; friendIds: string[]; note: string }>({
-      query: (body) => ({
-        url: API_ENDPOINTS.EXPLORE.SHARE,
+    shareExplorePost: builder.mutation<unknown, { pinId: string; friendIds?: string[]; note?: string; channel?: string }>({
+      query: ({ pinId, friendIds, note, channel }) => ({
+        url: API_ENDPOINTS.ENGAGEMENT.SHARE(pinId),
         method: 'POST',
-        body,
+        body: { channel: channel || 'in_app', recipientIds: friendIds, note },
       }),
     }),
 
-    // ================= VIDEOS (SHORTS & VISION) CRUD =================
-    getVideosShorts: builder.query<unknown[], void>({
-      query: () => API_ENDPOINTS.VIDEOS.SHORTS,
+    // ================= VIDEOS (SHORTS & VISION) =================
+    getVideosShorts: builder.query<{ success?: boolean; shorts?: unknown[] }, void>({
+      query: () => API_ENDPOINTS.FEED.SHORTS,
       providesTags: ['Videos'],
     }),
-    createVideoShort: builder.mutation<unknown, { title: string; videoUrl: string; tags?: string[] }>({
-      query: (body) => ({
-        url: API_ENDPOINTS.VIDEOS.SHORTS,
-        method: 'POST',
-        body,
+    syncShortLike: builder.mutation<unknown, { shortId: string; unlike?: boolean }>({
+      query: ({ shortId, unlike }) => ({
+        url: API_ENDPOINTS.ENGAGEMENT.LIKE(shortId),
+        method: unlike ? 'DELETE' : 'POST',
       }),
       invalidatesTags: ['Videos'],
     }),
-    updateVideoShort: builder.mutation<unknown, { shortId: string; title?: string; tags?: string[] }>({
-      query: ({ shortId, ...body }) => ({
-        url: API_ENDPOINTS.VIDEOS.SHORT_BY_ID(shortId),
-        method: 'PATCH',
-        body,
+    getVisionVideos: builder.query<{ success?: boolean; videos?: unknown[] }, { category?: string } | void>({
+      query: (params) => ({
+        url: API_ENDPOINTS.FEED.VISION,
+        params: params || undefined,
       }),
-      invalidatesTags: ['Videos'],
-    }),
-    deleteVideoShort: builder.mutation<unknown, { shortId: string }>({
-      query: ({ shortId }) => ({
-        url: API_ENDPOINTS.VIDEOS.SHORT_BY_ID(shortId),
-        method: 'DELETE',
-      }),
-      invalidatesTags: ['Videos'],
-    }),
-    syncShortLike: builder.mutation<unknown, { shortId: string }>({
-      query: ({ shortId }) => ({
-        url: API_ENDPOINTS.VIDEOS.LIKE_SHORT(shortId),
-        method: 'POST',
-      }),
-    }),
-    getVisionVideos: builder.query<unknown[], void>({
-      query: () => API_ENDPOINTS.VIDEOS.VISION,
       providesTags: ['Videos'],
     }),
-    syncToggleSaveVideo: builder.mutation<unknown, { videoId: string }>({
-      query: ({ videoId }) => ({
-        url: API_ENDPOINTS.VIDEOS.SAVE_VISION(videoId),
-        method: 'POST',
+    syncToggleSaveVideo: builder.mutation<unknown, { videoId: string; unsave?: boolean }>({
+      query: ({ videoId, unsave }) => ({
+        url: API_ENDPOINTS.ENGAGEMENT.SAVE(videoId),
+        method: unsave ? 'DELETE' : 'POST',
       }),
+      invalidatesTags: ['Videos', 'Profile'],
     }),
 
-    // ================= COMMUNITY CRUD =================
-    getCommunities: builder.query<unknown[], void>({
+    // ================= COMMUNITIES =================
+    getCommunities: builder.query<{ success?: boolean; communities?: unknown[] }, void>({
       query: () => API_ENDPOINTS.COMMUNITY.LIST,
+      providesTags: ['Community'],
+    }),
+    getMyCommunities: builder.query<{ success?: boolean; communities?: unknown[] }, void>({
+      query: () => API_ENDPOINTS.COMMUNITY.MINE,
       providesTags: ['Community'],
     }),
     createCommunity: builder.mutation<unknown, { name: string; category: string; description?: string }>({
@@ -211,170 +250,206 @@ export const infliqApi = baseApi.injectEndpoints({
       }),
       invalidatesTags: ['Community'],
     }),
-    updateCommunity: builder.mutation<unknown, { communityId: string; name?: string; description?: string }>({
-      query: ({ communityId, ...body }) => ({
-        url: API_ENDPOINTS.COMMUNITY.BY_ID(communityId),
-        method: 'PATCH',
-        body,
-      }),
-      invalidatesTags: ['Community'],
-    }),
-    deleteCommunity: builder.mutation<unknown, { communityId: string }>({
-      query: ({ communityId }) => ({
-        url: API_ENDPOINTS.COMMUNITY.BY_ID(communityId),
-        method: 'DELETE',
-      }),
-      invalidatesTags: ['Community'],
-    }),
-    syncJoinCommunity: builder.mutation<unknown, { communityId: string }>({
-      query: ({ communityId }) => ({
-        url: API_ENDPOINTS.COMMUNITY.JOIN(communityId),
-        method: 'POST',
+    syncJoinCommunity: builder.mutation<unknown, { communityId: string; leave?: boolean }>({
+      query: ({ communityId, leave }) => ({
+        url: leave ? API_ENDPOINTS.COMMUNITY.LEAVE(communityId) : API_ENDPOINTS.COMMUNITY.JOIN(communityId),
+        method: leave ? 'DELETE' : 'POST',
       }),
       invalidatesTags: ['Community'],
     }),
     syncBookmarkCommunity: builder.mutation<unknown, { communityId: string }>({
       query: ({ communityId }) => ({
-        url: API_ENDPOINTS.COMMUNITY.BOOKMARK(communityId),
+        url: API_ENDPOINTS.ENGAGEMENT.SAVE(communityId),
         method: 'POST',
       }),
     }),
 
-    // ================= CREATION & GO LIVE CRUD =================
-    getCreationDrafts: builder.query<unknown[], void>({
-      query: () => API_ENDPOINTS.CREATION.DRAFTS,
-      providesTags: ['Feed'],
-    }),
-    createDraft: builder.mutation<unknown, { postKind: string; caption: string; location?: string }>({
-      query: (body) => ({
-        url: API_ENDPOINTS.CREATION.DRAFTS,
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['Feed'],
-    }),
-    updateDraft: builder.mutation<unknown, { draftId: string; caption?: string; location?: string }>({
-      query: ({ draftId, ...body }) => ({
-        url: API_ENDPOINTS.CREATION.DRAFT_BY_ID(draftId),
-        method: 'PATCH',
-        body,
-      }),
-      invalidatesTags: ['Feed'],
-    }),
-    deleteDraft: builder.mutation<unknown, { draftId: string }>({
-      query: ({ draftId }) => ({
-        url: API_ENDPOINTS.CREATION.DRAFT_BY_ID(draftId),
-        method: 'DELETE',
-      }),
-      invalidatesTags: ['Feed'],
-    }),
+    // ================= CREATION =================
     publishStudioPost: builder.mutation<
       unknown,
-      { postKind: string; caption: string; location: string; mediaId: string }
+      { postKind: string; caption: string; location?: string; mediaId?: string; mediaIds?: string[] }
     >({
-      query: (body) => ({
-        url: API_ENDPOINTS.CREATION.PUBLISH,
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['Feed'],
-    }),
-    sendLiveChatMessage: builder.mutation<unknown, { text: string }>({
-      query: (body) => ({
-        url: API_ENDPOINTS.CREATION.LIVE_MESSAGE,
-        method: 'POST',
-        body,
-      }),
+      query: (body) => {
+        const typeMap: Record<string, string> = {
+          post: 'post',
+          short: 'short',
+          story: 'story',
+          vision: 'vision',
+          'ghost-note': 'ghost_note',
+          'verified-voice': 'verified_voice',
+        };
+        return {
+          url: API_ENDPOINTS.POSTS.BASE,
+          method: 'POST',
+          body: {
+            type: typeMap[body.postKind] || 'post',
+            caption: body.caption,
+            visibility: 'public',
+            mediaIds: body.mediaIds ?? (body.mediaId ? [body.mediaId] : []),
+          },
+        };
+      },
+      invalidatesTags: ['Feed', 'Videos'],
     }),
 
-    // ================= MESSAGING & NOTIFICATIONS CRUD =================
-    getChats: builder.query<unknown[], void>({
-      query: () => API_ENDPOINTS.MESSAGING.CHATS,
-      providesTags: ['Messaging'],
-    }),
-    createChat: builder.mutation<unknown, { participantIds: string[]; title?: string }>({
-      query: (body) => ({
-        url: API_ENDPOINTS.MESSAGING.CHATS,
-        method: 'POST',
-        body,
-      }),
-      invalidatesTags: ['Messaging'],
-    }),
-    updateChat: builder.mutation<unknown, { chatId: string; title?: string; muted?: boolean }>({
-      query: ({ chatId, ...body }) => ({
-        url: API_ENDPOINTS.MESSAGING.CHAT_BY_ID(chatId),
-        method: 'PATCH',
-        body,
-      }),
-      invalidatesTags: ['Messaging'],
-    }),
-    deleteChat: builder.mutation<unknown, { chatId: string }>({
-      query: ({ chatId }) => ({
-        url: API_ENDPOINTS.MESSAGING.CHAT_BY_ID(chatId),
-        method: 'DELETE',
-      }),
-      invalidatesTags: ['Messaging'],
-    }),
-    sendChatMessage: builder.mutation<unknown, { chatId: string; text: string }>({
-      query: ({ chatId, text }) => ({
-        url: API_ENDPOINTS.MESSAGING.SEND_MESSAGE(chatId),
-        method: 'POST',
-        body: { text },
-      }),
-      invalidatesTags: ['Messaging'],
-    }),
-    updateChatMessage: builder.mutation<unknown, { chatId: string; messageId: string; text: string }>({
-      query: ({ chatId, messageId, text }) => ({
-        url: API_ENDPOINTS.MESSAGING.MESSAGE_BY_ID(chatId, messageId),
-        method: 'PATCH',
-        body: { text },
-      }),
-      invalidatesTags: ['Messaging'],
-    }),
-    deleteChatMessage: builder.mutation<unknown, { chatId: string; messageId: string }>({
-      query: ({ chatId, messageId }) => ({
-        url: API_ENDPOINTS.MESSAGING.MESSAGE_BY_ID(chatId, messageId),
-        method: 'DELETE',
-      }),
-      invalidatesTags: ['Messaging'],
-    }),
-    getNotifications: builder.query<unknown[], void>({
-      query: () => API_ENDPOINTS.MESSAGING.NOTIFICATIONS,
+    // ================= NOTIFICATIONS & SOCIAL REQUESTS =================
+    getIncomingRequests: builder.query<{ success?: boolean; count?: number; requests?: unknown[] }, void>({
+      query: () => API_ENDPOINTS.SOCIAL.REQUESTS_INCOMING,
       providesTags: ['Notifications'],
+    }),
+    getEngagementActivity: builder.query<{ success?: boolean; activity?: Record<string, unknown[]> }, void>({
+      query: () => API_ENDPOINTS.ENGAGEMENT.ACTIVITY,
+      providesTags: ['Notifications', 'Profile'],
     }),
     respondNotification: builder.mutation<unknown, { notificationId: string; accept: boolean }>({
       query: ({ notificationId, accept }) => ({
-        url: API_ENDPOINTS.MESSAGING.RESPOND_NOTIFICATION(notificationId),
+        url: accept
+          ? API_ENDPOINTS.SOCIAL.REQUEST_ACCEPT(notificationId)
+          : API_ENDPOINTS.SOCIAL.REQUEST_REJECT(notificationId),
         method: 'POST',
-        body: { accept },
       }),
-      invalidatesTags: ['Notifications'],
-    }),
-    deleteNotification: builder.mutation<unknown, { notificationId: string }>({
-      query: ({ notificationId }) => ({
-        url: API_ENDPOINTS.MESSAGING.NOTIFICATION_BY_ID(notificationId),
-        method: 'DELETE',
-      }),
-      invalidatesTags: ['Notifications'],
+      invalidatesTags: ['Notifications', 'Feed'],
     }),
 
-    // ================= PROFILE & SETTINGS CRUD =================
-    getProfileSettings: builder.query<Record<string, unknown>, void>({
-      query: () => API_ENDPOINTS.PROFILE.SETTINGS,
+    // ================= PROFILE & SETTINGS =================
+    updateProfileMe: builder.mutation<unknown, { name?: string; username?: string; email?: string; phone?: string; location?: string; bio?: string; avatar?: string }>({
+      query: (body) => ({
+        url: API_ENDPOINTS.USERS.ME,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Profile', 'Auth'],
+    }),
+    getSocialStats: builder.query<{ success?: boolean; followersCount?: number; followingCount?: number }, string>({
+      query: (userId) => API_ENDPOINTS.SOCIAL.STATS(userId),
       providesTags: ['Profile'],
     }),
-    updateProfileSettings: builder.mutation<unknown, Record<string, unknown>>({
+    getFollowersList: builder.query<{ success?: boolean; followers?: unknown[] }, string>({
+      query: (userId) => API_ENDPOINTS.SOCIAL.FOLLOWERS(userId),
+      providesTags: ['Profile'],
+    }),
+    getFollowingList: builder.query<{ success?: boolean; following?: unknown[] }, string>({
+      query: (userId) => API_ENDPOINTS.SOCIAL.FOLLOWING(userId),
+      providesTags: ['Profile'],
+    }),
+    getSavedPosts: builder.query<{ success?: boolean; posts?: unknown[] }, void>({
+      query: () => API_ENDPOINTS.ENGAGEMENT.SAVED,
+      providesTags: ['Profile'],
+    }),
+    getArchivedPosts: builder.query<{ success?: boolean; posts?: unknown[] }, void>({
+      query: () => API_ENDPOINTS.POSTS.ARCHIVED,
+      providesTags: ['Profile'],
+    }),
+    getPreferences: builder.query<{ success?: boolean; preferences?: Record<string, unknown> }, void>({
+      query: () => API_ENDPOINTS.USERS.PREFERENCES,
+      providesTags: ['Profile'],
+    }),
+    updateNotificationPreferences: builder.mutation<unknown, Record<string, boolean>>({
       query: (body) => ({
-        url: API_ENDPOINTS.PROFILE.SETTINGS,
+        url: API_ENDPOINTS.USERS.PREFERENCES_NOTIFICATIONS,
         method: 'PATCH',
         body,
       }),
       invalidatesTags: ['Profile'],
     }),
-    deleteProfileAccount: builder.mutation<unknown, void>({
-      query: () => ({
-        url: API_ENDPOINTS.PROFILE.ME,
+    updateLanguagePreference: builder.mutation<unknown, { appLanguage: string }>({
+      query: (body) => ({
+        url: API_ENDPOINTS.USERS.PREFERENCES_LANGUAGE,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Profile'],
+    }),
+    updateAccessibilityPreferences: builder.mutation<unknown, Record<string, boolean>>({
+      query: (body) => ({
+        url: API_ENDPOINTS.USERS.PREFERENCES_ACCESSIBILITY,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Profile'],
+    }),
+    getSecuritySettings: builder.query<{ success?: boolean; security?: Record<string, unknown>; sessions?: unknown[] }, void>({
+      query: () => API_ENDPOINTS.USERS.SECURITY,
+      providesTags: ['Profile'],
+    }),
+    updateSecuritySettings: builder.mutation<unknown, { twoFactorEnabled?: boolean; loginAlertsEnabled?: boolean }>({
+      query: (body) => ({
+        url: API_ENDPOINTS.USERS.SECURITY,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Profile'],
+    }),
+    getAuthSessions: builder.query<{ success?: boolean; sessions?: unknown[] }, void>({
+      query: () => API_ENDPOINTS.AUTH.SESSIONS,
+      providesTags: ['Profile'],
+    }),
+    revokeSession: builder.mutation<unknown, string>({
+      query: (sessionId) => ({
+        url: API_ENDPOINTS.AUTH.SESSION_BY_ID(sessionId),
         method: 'DELETE',
+      }),
+      invalidatesTags: ['Profile'],
+    }),
+    revokeAllOtherSessions: builder.mutation<unknown, void>({
+      query: () => ({
+        url: API_ENDPOINTS.AUTH.SESSIONS,
+        method: 'DELETE',
+      }),
+      invalidatesTags: ['Profile'],
+    }),
+    getSocialPrivacy: builder.query<{ success?: boolean; privacy?: Record<string, unknown> }, void>({
+      query: () => API_ENDPOINTS.SOCIAL.PRIVACY,
+      providesTags: ['Profile'],
+    }),
+    updateSocialPrivacy: builder.mutation<unknown, Record<string, unknown>>({
+      query: (body) => ({
+        url: API_ENDPOINTS.SOCIAL.PRIVACY,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Profile'],
+    }),
+    getVerificationStatus: builder.query<{ success?: boolean; isVerified?: boolean; checklist?: Record<string, boolean>; latestRequest?: unknown }, void>({
+      query: () => API_ENDPOINTS.USERS.VERIFICATION_REQUEST,
+      providesTags: ['Profile'],
+    }),
+    submitVerificationRequest: builder.mutation<unknown, Record<string, unknown>>({
+      query: (body) => ({
+        url: API_ENDPOINTS.USERS.VERIFICATION_REQUEST,
+        method: 'POST',
+        body,
+      }),
+      invalidatesTags: ['Profile'],
+    }),
+    updateAccountType: builder.mutation<unknown, { accountType: 'personal' | 'creator' | 'business' }>({
+      query: (body) => ({
+        url: API_ENDPOINTS.USERS.ACCOUNT_TYPE,
+        method: 'PATCH',
+        body,
+      }),
+      invalidatesTags: ['Profile'],
+    }),
+    requestDataExport: builder.mutation<unknown, void>({
+      query: () => ({
+        url: API_ENDPOINTS.USERS.DATA_EXPORT,
+        method: 'POST',
+      }),
+      invalidatesTags: ['Profile'],
+    }),
+    deactivateAccount: builder.mutation<unknown, { reason?: string } | void>({
+      query: (body) => ({
+        url: API_ENDPOINTS.USERS.DEACTIVATE,
+        method: 'POST',
+        body: body || {},
+      }),
+      invalidatesTags: ['Profile', 'Auth'],
+    }),
+    deleteProfileAccount: builder.mutation<unknown, { reason?: string } | void>({
+      query: (body) => ({
+        url: API_ENDPOINTS.USERS.DELETE_REQUEST,
+        method: 'POST',
+        body: body || {},
       }),
       invalidatesTags: ['Profile', 'Auth'],
     }),
@@ -382,56 +457,68 @@ export const infliqApi = baseApi.injectEndpoints({
 });
 
 export const {
+  useSendOtpMutation,
+  useVerifyOtpMutation,
   useLoginMutation,
   useRegisterMutation,
+  useForgotPasswordMutation,
   useResetPasswordMutation,
+  useChangePasswordMutation,
   useGetMeQuery,
+  useGetPublicUserQuery,
   useLogoutMutation,
   useRefreshTokenMutation,
+  useGetHomeFeedQuery,
+  useGetVerifiedFeedQuery,
+  useGetGlobalPulseFeedQuery,
+  useGetGhostNotesFeedQuery,
+  useGetStoriesQuery,
   useGetFeedPostsQuery,
   useCreateFeedPostMutation,
   useUpdateFeedPostMutation,
   useDeleteFeedPostMutation,
+  useIncrementPostViewMutation,
   useSyncFeedLikeMutation,
   useSyncFeedCommentMutation,
+  useGetPostCommentsQuery,
   useSyncFollowProfileMutation,
-  useGetExplorePinsQuery,
-  useGetExploreEventsQuery,
-  useCreateExploreEventMutation,
-  useUpdateExploreEventMutation,
-  useDeleteExploreEventMutation,
+  useGetExploreFeedQuery,
   useBookExploreEventMutation,
   useShareExplorePostMutation,
   useGetVideosShortsQuery,
-  useCreateVideoShortMutation,
-  useUpdateVideoShortMutation,
-  useDeleteVideoShortMutation,
   useSyncShortLikeMutation,
   useGetVisionVideosQuery,
   useSyncToggleSaveVideoMutation,
   useGetCommunitiesQuery,
+  useGetMyCommunitiesQuery,
   useCreateCommunityMutation,
-  useUpdateCommunityMutation,
-  useDeleteCommunityMutation,
   useSyncJoinCommunityMutation,
   useSyncBookmarkCommunityMutation,
-  useGetCreationDraftsQuery,
-  useCreateDraftMutation,
-  useUpdateDraftMutation,
-  useDeleteDraftMutation,
   usePublishStudioPostMutation,
-  useSendLiveChatMessageMutation,
-  useGetChatsQuery,
-  useCreateChatMutation,
-  useUpdateChatMutation,
-  useDeleteChatMutation,
-  useSendChatMessageMutation,
-  useUpdateChatMessageMutation,
-  useDeleteChatMessageMutation,
-  useGetNotificationsQuery,
+  useGetIncomingRequestsQuery,
+  useGetEngagementActivityQuery,
   useRespondNotificationMutation,
-  useDeleteNotificationMutation,
-  useGetProfileSettingsQuery,
-  useUpdateProfileSettingsMutation,
+  useUpdateProfileMeMutation,
+  useGetSocialStatsQuery,
+  useGetFollowersListQuery,
+  useGetFollowingListQuery,
+  useGetSavedPostsQuery,
+  useGetArchivedPostsQuery,
+  useGetPreferencesQuery,
+  useUpdateNotificationPreferencesMutation,
+  useUpdateLanguagePreferenceMutation,
+  useUpdateAccessibilityPreferencesMutation,
+  useGetSecuritySettingsQuery,
+  useUpdateSecuritySettingsMutation,
+  useGetAuthSessionsQuery,
+  useRevokeSessionMutation,
+  useRevokeAllOtherSessionsMutation,
+  useGetSocialPrivacyQuery,
+  useUpdateSocialPrivacyMutation,
+  useGetVerificationStatusQuery,
+  useSubmitVerificationRequestMutation,
+  useUpdateAccountTypeMutation,
+  useRequestDataExportMutation,
+  useDeactivateAccountMutation,
   useDeleteProfileAccountMutation,
 } = infliqApi;

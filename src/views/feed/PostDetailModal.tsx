@@ -6,8 +6,9 @@ import { useEffect, useRef, useState } from 'react';
 import Lightbox from 'yet-another-react-lightbox';
 import 'yet-another-react-lightbox/styles.css';
 import { X, ChevronLeft, ChevronRight, MoreHorizontal, Maximize2 } from 'lucide-react';
+import logoBlack from '../../assets/logo-black.svg';
 import { FIGMA_ICONS } from '../../models/MediaModel';
-import { USER_PROFILE } from '../../models/ProfileSettingsModel';
+import { useAppSelector } from '../../store/hooks';
 import type { FeedPost } from '../../types';
 import { EngagementBar } from '../components/EngagementBar';
 import { FigmaIcon } from '../components/FigmaIcon';
@@ -30,6 +31,7 @@ export function PostDetailModal({
   onToggleLike,
   onClose,
 }: PostDetailModalProps) {
+  const authUser = useAppSelector((s) => s.auth.user);
   const [imageIndex, setImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [likedComments, setLikedComments] = useState<Record<string, boolean>>({});
@@ -238,9 +240,9 @@ export function PostDetailModal({
           className="flex items-center gap-3 border-t border-black/10 px-6 py-4 dark:border-white/10"
         >
           <img
-            src={USER_PROFILE.avatar}
+            src={authUser?.avatar || logoBlack}
             alt=""
-            className="h-10 w-10 rounded-full object-cover"
+            className="h-10 w-10 rounded-full object-cover bg-[#f2eefd]"
           />
           <input
             ref={inputRef}

@@ -3,12 +3,6 @@
  * Redux Toolkit state slice and reducers for the explore module.
  */
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import {
-  GLOBAL_PULSE_PINS,
-  SHARE_FRIENDS_LIST,
-  TRENDING_HASHTAGS,
-  VERIFIED_MAP_PINS,
-} from '../../models/ExploreModel';
 import type {
   ExplorePin,
   ExploreTabId,
@@ -35,14 +29,14 @@ export interface ExploreSliceState {
 const initialState: ExploreSliceState = {
   activeTab: 'global-pulse',
   hashtagFilter: 'All',
-  globalPulsePins: GLOBAL_PULSE_PINS,
-  verifiedPins: VERIFIED_MAP_PINS,
-  hashtags: TRENDING_HASHTAGS,
-  shareFriends: SHARE_FRIENDS_LIST,
+  globalPulsePins: [],
+  verifiedPins: [],
+  hashtags: [],
+  shareFriends: [],
   selectedEvent: null,
   selectedVerifiedPin: null,
   bookedEventId: null,
-  selectedFriends: ['sf1'],
+  selectedFriends: [],
   shareNote: '',
   shareSent: false,
 };

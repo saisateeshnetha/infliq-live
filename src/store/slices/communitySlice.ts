@@ -3,7 +3,6 @@
  * Redux Toolkit state slice and reducers for the community module.
  */
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import { ALL_COMMUNITIES, FEATURED_COMMUNITIES } from '../../models/CommunityModel';
 import type { CommunityItem } from '../../types';
 
 export interface CommunitySliceState {
@@ -16,8 +15,8 @@ export interface CommunitySliceState {
 
 const initialState: CommunitySliceState = {
   viewMode: 'home',
-  featured: FEATURED_COMMUNITIES,
-  directory: ALL_COMMUNITIES,
+  featured: [],
+  directory: [],
   countryFilter: 'All Regions',
   searchTerm: '',
 };

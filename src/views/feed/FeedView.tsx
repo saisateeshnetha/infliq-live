@@ -5,14 +5,11 @@
 import { useRef, useState } from 'react';
 import { useInView } from 'react-intersection-observer';
 import { formatDistanceToNow } from 'date-fns';
-import { MoreVertical, Plus, LayoutGrid, Smartphone, Volume2, VolumeX } from 'lucide-react';
-import {
-  FEED_LARGE_VIDEO_POST,
-  FEED_POPULAR_PROFILES,
-  FEED_POPULAR_VIDEOS,
-} from '../../models/FeedModel';
+import { MoreVertical, Plus, LayoutGrid, Smartphone } from 'lucide-react';
+import logoSpark from '../../assets/logo-black.svg';
 import { FIGMA_ICONS } from '../../models/MediaModel';
-import { USER_PROFILE } from '../../models/ProfileSettingsModel';
+import { useSyncToggleSaveVideoMutation } from '../../services/infliqApi';
+import { useAppSelector } from '../../store/hooks';
 import type { FeedPost, StoryItem } from '../../types';
 import { EngagementBar } from '../components/EngagementBar';
 import { EmptyState } from '../components/common';
@@ -26,9 +23,58 @@ function PostMediaGrid({
   post: FeedPost;
   onOpenPostModal: (post: FeedPost) => void;
 }) {
-  const imgs = post.images || [];
+  const imgs = (post.images || []).filter(Boolean);
 
-  if (post.layout === 'four-hero' || imgs.length === 4 && post.id === 'p2') {
+  if (imgs.length === 0) {
+    return (
+      <div
+        onClick={() => onOpenPostModal(post)}
+        className="mb-4 flex h-[220px] sm:h-[300px] w-full items-center justify-center overflow-hidden rounded-[20px] bg-gradient-to-br from-[#5f03ff]/10 via-[#3b82f6]/10 to-[#a3e635]/10 cursor-pointer"
+      >
+        <img src={logoSpark} alt="INFLIQ" className="h-16 w-16 object-contain opacity-85" />
+      </div>
+    );
+  }
+
+  if (imgs.length === 1) {
+    return (
+      <div
+        onClick={() => onOpenPostModal(post)}
+        className="mb-4 h-[260px] sm:h-[420px] w-full overflow-hidden rounded-[20px] cursor-pointer"
+      >
+        <img
+          src={imgs[0]}
+          alt=""
+          onError={(e) => {
+            e.currentTarget.src = logoSpark;
+            e.currentTarget.className = 'h-full w-full object-contain p-16 bg-[#f2eefd] dark:bg-[#1e1d30]';
+          }}
+          className="h-full w-full object-cover transition duration-300 hover:scale-105"
+        />
+      </div>
+    );
+  }
+
+  if (imgs.length === 2) {
+    return (
+      <div
+        onClick={() => onOpenPostModal(post)}
+        className="mb-4 grid grid-cols-2 gap-2 cursor-pointer"
+      >
+        {imgs.map((img, i) => (
+          <div key={i} className="h-[220px] sm:h-[320px] overflow-hidden rounded-[20px]">
+            <img
+              src={img}
+              alt=""
+              className="h-full w-full object-cover transition duration-300 hover:scale-105"
+            />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  if (imgs.length === 4 && (post.layout === 'four-hero' || post.id === 'p2')) {
     return (
       <div
         onClick={() => onOpenPostModal(post)}
@@ -52,7 +98,7 @@ function PostMediaGrid({
     );
   }
 
-  if (post.layout === 'three-split' || imgs.length === 3) {
+  if (imgs.length === 3 || post.layout === 'three-split') {
     return (
       <div
         onClick={() => onOpenPostModal(post)}
@@ -73,7 +119,7 @@ function PostMediaGrid({
     );
   }
 
-  if (post.layout === 'four-wide-bottom') {
+  if (imgs.length === 4 && post.layout === 'four-wide-bottom') {
     return (
       <div
         onClick={() => onOpenPostModal(post)}
@@ -126,22 +172,32 @@ function PostCard({
   post,
   onOpenPostModal,
   onToggleLike,
+  onOpenProfile,
 }: {
   post: FeedPost;
   onOpenPostModal: (post: FeedPost) => void;
   onToggleLike: (postId: string) => void;
+  onOpenProfile?: (userId: string) => void;
 }) {
   const [savedPost, setSavedPost] = useState(false);
+  const [toggleSavePost] = useSyncToggleSaveVideoMutation();
 
   return (
     <article className="overflow-hidden rounded-[25px] border border-[#e8e8ee] bg-white p-4 sm:p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] dark:border-white/10 dark:bg-[#1e1d30]">
       {/* Author Row */}
       <div className="mb-3.5 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => post.authorId && onOpenProfile?.(post.authorId)}
+          className="flex items-center gap-3 text-left cursor-pointer hover:opacity-80"
+        >
           <img
-            src={post.avatar}
+            src={post.avatar || logoSpark}
             alt={post.author}
-            className="h-11 w-11 rounded-full object-cover"
+            onError={(e) => {
+              e.currentTarget.src = logoSpark;
+            }}
+            className="h-11 w-11 rounded-full object-cover bg-[#f2eefd] p-0.5 dark:bg-[#16132b]"
           />
           <div className="flex items-center gap-1.5">
             <span className="text-[15px] font-semibold text-black dark:text-white">
@@ -149,10 +205,14 @@ function PostCard({
             </span>
             {post.verified && <VerifiedBadge size={17} />}
           </div>
-        </div>
+        </button>
         <button
           type="button"
-          onClick={() => setSavedPost((s) => !s)}
+          onClick={() => {
+            const next = !savedPost;
+            setSavedPost(next);
+            void toggleSavePost({ videoId: post.id, unsave: !next });
+          }}
           aria-label="Post options"
           title={savedPost ? 'Saved to bookmarks' : 'Bookmark post'}
           className={`inline-flex h-9 items-center justify-center gap-1 rounded-full px-2.5 text-xs font-semibold transition cursor-pointer ${
@@ -206,6 +266,7 @@ interface FeedViewProps {
   onOpenPostModal: (post: FeedPost) => void;
   onToggleLike: (postId: string) => void;
   onOpenCreateStory: () => void;
+  onOpenProfile?: (userId: string) => void;
 }
 
 export function FeedView({
@@ -217,13 +278,11 @@ export function FeedView({
   onOpenPostModal,
   onToggleLike,
   onOpenCreateStory,
+  onOpenProfile,
 }: FeedViewProps) {
+  const authUser = useAppSelector((s) => s.auth.user);
   const [carouselIdx, setCarouselIdx] = useState(0);
   const [carouselFollowed, setCarouselFollowed] = useState(false);
-  const [popProfiles, setPopProfiles] = useState(FEED_POPULAR_PROFILES);
-  const [largeVidLiked, setLargeVidLiked] = useState(false);
-  const [largeVidSaved, setLargeVidSaved] = useState(false);
-  const [largeVidMuted, setLargeVidMuted] = useState(true);
   const [syncedAt] = useState(() => Date.now());
   const storiesScrollRef = useRef<HTMLDivElement>(null);
   const { ref: feedSentinelRef, inView: feedBottomReached } = useInView({ threshold: 0.2 });
@@ -233,16 +292,7 @@ export function FeedView({
     storiesScrollRef.current?.scrollBy({ left: 260, behavior: 'smooth' });
   };
 
-  const toggleFollowCarousel = (id: string) => {
-    setPopProfiles((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, following: !p.following } : p))
-    );
-  };
-
   const post1 = posts[0];
-  const post2 = posts[1];
-  const post3 = posts[2];
-  const post4 = posts[3];
 
   return (
     <div className="mx-auto w-full max-w-[776px] px-3 py-4 sm:px-5">
@@ -290,11 +340,17 @@ export function FeedView({
             className="flex h-[128px] w-[99px] shrink-0 flex-col items-center justify-center gap-2 rounded-[25px] bg-white p-2 shadow-[0px_4px_10px_rgba(0,0,0,0.12)] transition hover:ring-2 hover:ring-[#5f03ff]/40 dark:bg-[#1e1d30] cursor-pointer"
           >
             <div className="relative">
-              <img
-                src={USER_PROFILE.avatar}
-                alt={USER_PROFILE.name}
-                className="h-[52px] w-[52px] rounded-full object-cover"
-              />
+              {authUser?.avatar ? (
+                <img
+                  src={authUser.avatar}
+                  alt={authUser.name || authUser.username}
+                  className="h-[52px] w-[52px] rounded-full object-cover"
+                />
+              ) : (
+                <div className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-[#5f03ff]/15 text-base font-bold text-[#5f03ff]">
+                  {(authUser?.name || authUser?.username || 'U').slice(0, 1).toUpperCase()}
+                </div>
+              )}
               <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 inline-flex h-[22px] w-[22px] items-center justify-center rounded-full border-2 border-white bg-[#5f03ff] text-white dark:border-[#1e1d30]">
                 <Plus className="h-3.5 w-3.5" />
               </span>
@@ -317,14 +373,16 @@ export function FeedView({
             >
               <div className="relative h-full w-full overflow-hidden rounded-[22px] bg-black">
                 <img
-                  src={story.image}
+                  src={story.image || logoSpark}
                   alt={story.name}
-                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+                  className={`h-full w-full transition duration-300 group-hover:scale-105 ${
+                    story.image ? 'object-cover' : 'object-contain p-5 bg-[#1e1d30]'
+                  }`}
                 />
                 <img
-                  src={story.avatar}
+                  src={story.avatar || logoSpark}
                   alt=""
-                  className="absolute top-2 left-2 h-[32px] w-[32px] rounded-full border-2 border-white object-cover"
+                  className="absolute top-2 left-2 h-[32px] w-[32px] rounded-full border-2 border-white object-cover bg-white"
                 />
               </div>
             </button>
@@ -402,177 +460,24 @@ export function FeedView({
         </div>
       )}
 
-      {/* Main Feed Stream matching exact Figma vertical sequence */}
+      {/* Main Feed Stream */}
       <div className={`space-y-6 ${mobileFeedMode === 'carousel' ? 'hidden md:block' : ''}`}>
-        {posts.length === 0 && (
+        {posts.length === 0 ? (
           <EmptyState
-            title="No matching posts"
-            description="Try a different keyword or clear the search bar to see all posts."
+            title="No posts yet"
+            description="Follow creators or create your first post to see updates in your feed."
           />
-        )}
-        {post1 && (
-          <PostCard post={post1} onOpenPostModal={onOpenPostModal} onToggleLike={onToggleLike} />
-        )}
-        {post2 && (
-          <PostCard post={post2} onOpenPostModal={onOpenPostModal} onToggleLike={onToggleLike} />
-        )}
-        {post3 && (
-          <PostCard post={post3} onOpenPostModal={onOpenPostModal} onToggleLike={onToggleLike} />
-        )}
-
-        {/* Popular Profiles Carousel Row */}
-        <section className="py-1">
-          <h2 className="mb-3.5 text-[18px] font-bold text-black dark:text-white">
-            Popular profiles
-          </h2>
-          <div className="no-scrollbar flex gap-3.5 overflow-x-auto pb-2">
-            {popProfiles.map((prof) => (
-              <div
-                key={prof.id}
-                className="relative flex h-[214px] w-[165px] shrink-0 flex-col justify-between overflow-hidden rounded-[25px] border border-black/5 bg-white shadow-xs dark:border-white/10 dark:bg-[#1e1d30]"
-              >
-                <div className="relative h-[88px] w-full overflow-hidden">
-                  <img src={prof.bg} alt="" className="h-full w-full object-cover" />
-                  <div className="absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-white to-transparent dark:from-[#1e1d30]" />
-                </div>
-
-                <div className="-mt-11 flex flex-col items-center px-3 pb-3.5 text-center">
-                  <img
-                    src={prof.avatar}
-                    alt={prof.name}
-                    className="relative z-10 h-[76px] w-[76px] rounded-full border-4 border-white object-cover shadow-sm dark:border-[#1e1d30]"
-                  />
-                  <p className="mt-1.5 text-[14px] font-semibold text-black dark:text-white">
-                    {prof.name}
-                  </p>
-                  <p className="text-[11px] text-[#737373] dark:text-slate-400">{prof.followers}</p>
-                  <button
-                    type="button"
-                    onClick={() => toggleFollowCarousel(prof.id)}
-                    className={`mt-2 h-[34px] w-[108px] rounded-full text-[12.5px] font-semibold transition cursor-pointer ${
-                      prof.following
-                        ? 'border border-black/15 bg-black/5 text-black dark:border-white/15 dark:bg-white/10 dark:text-white'
-                        : 'bg-[#5f03ff] text-white hover:bg-[#4900cc]'
-                    }`}
-                  >
-                    {prof.following ? 'Following' : '+ Follow'}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {post4 && (
-          <PostCard post={post4} onOpenPostModal={onOpenPostModal} onToggleLike={onToggleLike} />
-        )}
-
-        {/* Popular Videos Carousel Row */}
-        <section className="py-1">
-          <h2 className="mb-3.5 text-[18px] font-bold text-black dark:text-white">
-            Popular Videos
-          </h2>
-          <div className="no-scrollbar flex gap-3.5 overflow-x-auto pb-2">
-            {FEED_POPULAR_VIDEOS.map((vid) => (
-              <div
-                key={vid.id}
-                className="group relative h-[380px] sm:h-[490px] w-[240px] sm:w-[291px] shrink-0 overflow-hidden rounded-[25px] bg-black"
-              >
-                <img
-                  src={vid.image}
-                  alt={vid.title}
-                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/10" />
-                <div className="absolute bottom-4 left-4 right-4 text-white">
-                  <p className="text-[15px] font-semibold">{vid.title}</p>
-                  <p className="text-[12px] text-white/80">{vid.creator}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Large Single Video Post */}
-        <article className="overflow-hidden rounded-[25px] border border-[#e8e8ee] bg-white p-4 sm:p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)] dark:border-white/10 dark:bg-[#1e1d30]">
-          <div className="mb-3.5 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <img
-                src={FEED_LARGE_VIDEO_POST.avatar}
-                alt={FEED_LARGE_VIDEO_POST.author}
-                className="h-11 w-11 rounded-full object-cover"
-              />
-              <div className="flex items-center gap-1.5">
-                <span className="text-[15px] font-semibold text-black dark:text-white">
-                  {FEED_LARGE_VIDEO_POST.author}
-                </span>
-                <VerifiedBadge size={17} />
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setLargeVidSaved((s) => !s)}
-              aria-label="Post options"
-              className={`inline-flex h-9 items-center justify-center gap-1 rounded-full px-2.5 text-xs font-semibold transition cursor-pointer ${
-                largeVidSaved
-                  ? 'bg-[#f2eefd] text-[#5f03ff] dark:bg-[#5f03ff]/25 dark:text-[#b794ff]'
-                  : 'w-9 bg-[#f4f4f6] text-black dark:bg-white/10 dark:text-slate-200'
-              }`}
-            >
-              <MoreVertical className="h-4 w-4" />
-              {largeVidSaved && <span>Saved</span>}
-            </button>
-          </div>
-
-          <div className="relative mb-4 h-[460px] sm:h-[640px] overflow-hidden rounded-[21px] bg-black">
-            <img
-              src={FEED_LARGE_VIDEO_POST.still}
-              alt=""
-              className="h-full w-full object-cover"
+        ) : (
+          posts.map((post) => (
+            <PostCard
+              key={post.id}
+              post={post}
+              onOpenPostModal={onOpenPostModal}
+              onToggleLike={onToggleLike}
+              onOpenProfile={onOpenProfile}
             />
-            <button
-              type="button"
-              onClick={() => setLargeVidMuted((m) => !m)}
-              aria-label={largeVidMuted ? 'Unmute video' : 'Mute video'}
-              className="absolute right-4 bottom-4 inline-flex h-[52px] w-[52px] items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-md transition hover:bg-black/75 cursor-pointer"
-            >
-              {largeVidMuted ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-            </button>
-          </div>
-
-          <p className="text-[14px] leading-relaxed text-[#1f1f1f] dark:text-slate-200">
-            {FEED_LARGE_VIDEO_POST.caption}
-          </p>
-          <div className="mt-2.5 flex flex-wrap gap-3">
-            {FEED_LARGE_VIDEO_POST.hashtags.map((tag) => (
-              <span
-                key={tag}
-                className="text-[13.5px] font-medium text-[#5f03ff] dark:text-[#a78bfa]"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
-
-          <div className="mt-3.5">
-            <EngagementBar
-              likes={FEED_LARGE_VIDEO_POST.likes + (largeVidLiked ? 1 : 0)}
-              liked={largeVidLiked}
-              commentsCount={FEED_LARGE_VIDEO_POST.commentsCount}
-              reposts={FEED_LARGE_VIDEO_POST.reposts}
-              shares={FEED_LARGE_VIDEO_POST.shares}
-              onLike={() => setLargeVidLiked((v) => !v)}
-              onComment={() =>
-                onOpenPostModal({
-                  ...FEED_LARGE_VIDEO_POST,
-                  timeAgo: 'Just now',
-                  images: [FEED_LARGE_VIDEO_POST.still],
-                  comments: post1?.comments || [],
-                })
-              }
-            />
-          </div>
-        </article>
+          ))
+        )}
 
         <div
           ref={feedSentinelRef}

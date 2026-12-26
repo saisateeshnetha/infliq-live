@@ -4,10 +4,8 @@
  */
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import {
-  FOLLOWING_ACCOUNTS,
   LANGUAGES_LIST,
   SETTINGS_GROUPS,
-  USER_PROFILE,
 } from '../../models/ProfileSettingsModel';
 import type {
   FollowingAccount,
@@ -32,42 +30,68 @@ export interface ProfileSliceState {
   followingList: FollowingAccount[];
 }
 
+const EMPTY_PROFILE: UserProfile = {
+  name: '',
+  headline: '',
+  bio: '',
+  email: '',
+  username: '',
+  phone: '',
+  location: '',
+  avatar: '',
+  stats: {
+    following: '0',
+    followers: '0',
+    posts: '0',
+    shorts: '0',
+  },
+  gallery: [],
+};
+
 const initialState: ProfileSliceState = {
-  userProfile: USER_PROFILE,
+  userProfile: EMPTY_PROFILE,
   settingsGroups: SETTINGS_GROUPS,
   languages: LANGUAGES_LIST,
   settingsSection: 'personal-info',
   mobileSettingsDetailOpen: true,
   profileTab: 'posts',
   personalForm: {
-    name: USER_PROFILE.name,
-    username: USER_PROFILE.username,
-    email: USER_PROFILE.email,
-    phone: USER_PROFILE.phone,
-    location: USER_PROFILE.location,
-    bio: USER_PROFILE.bio,
+    name: '',
+    username: '',
+    email: '',
+    phone: '',
+    location: '',
+    bio: '',
   },
   savedNotice: '',
   toggles: {
-    twoFactor: true,
+    twoFactor: false,
     loginAlerts: true,
     pushAll: true,
     likesNotif: true,
     commentsNotif: true,
     mentionsNotif: true,
     followReqNotif: true,
-    emailDigest: false,
+    emailDigest: true,
     privateAccount: false,
     activityStatus: true,
     allowTagging: true,
     autoDownload: true,
     reduceMotion: false,
     highContrast: false,
-    captions: true,
+    captions: false,
     largeText: false,
   },
-  selectedLanguage: 'en-us',
-  followingList: FOLLOWING_ACCOUNTS,
+  selectedLanguage: (() => {
+    try {
+      return typeof window !== 'undefined'
+        ? window.localStorage.getItem('infliq_language') || 'en-us'
+        : 'en-us';
+    } catch {
+      return 'en-us';
+    }
+  })(),
+  followingList: [],
 };
 
 const profileSlice = createSlice({
@@ -108,6 +132,50 @@ const profileSlice = createSlice({
         a.id === action.payload ? { ...a, following: !a.following } : a
       );
     },
+    hydrateProfileFromApi(
+      state,
+      action: PayloadAction<{
+        name?: string;
+        username?: string;
+        email?: string;
+        phone?: string;
+        location?: string;
+        bio?: string;
+        avatar?: string | null;
+      }>
+    ) {
+      const u = action.payload;
+      if (u.name !== undefined) {
+        state.userProfile.name = u.name;
+        state.personalForm.name = u.name;
+      }
+      if (u.username !== undefined) {
+        state.userProfile.username = u.username;
+        state.personalForm.username = u.username;
+      }
+      if (u.email !== undefined) {
+        state.userProfile.email = u.email;
+        state.personalForm.email = u.email;
+      }
+      if (u.phone !== undefined) {
+        state.userProfile.phone = u.phone;
+        state.personalForm.phone = u.phone;
+      }
+      if (u.location !== undefined) {
+        state.userProfile.location = u.location;
+        state.personalForm.location = u.location;
+      }
+      if (u.bio !== undefined) {
+        state.userProfile.bio = u.bio;
+        state.personalForm.bio = u.bio;
+      }
+      if (u.avatar) {
+        state.userProfile.avatar = u.avatar;
+      }
+    },
+    hydrateTogglesFromApi(state, action: PayloadAction<Partial<SettingsToggles>>) {
+      Object.assign(state.toggles, action.payload);
+    },
   },
 });
 
@@ -120,6 +188,8 @@ export const {
   toggleSetting,
   setSelectedLanguage,
   toggleFollowAccount,
+  hydrateProfileFromApi,
+  hydrateTogglesFromApi,
 } = profileSlice.actions;
 
 export default profileSlice.reducer;

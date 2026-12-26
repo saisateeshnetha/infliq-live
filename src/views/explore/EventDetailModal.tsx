@@ -26,8 +26,9 @@ import {
   Plus,
   Minus,
 } from 'lucide-react';
+import logoBlack from '../../assets/logo-black.svg';
 import { MEDIA } from '../../models/MediaModel';
-import { USER_PROFILE } from '../../models/ProfileSettingsModel';
+import { useAppSelector } from '../../store/hooks';
 import type { ExplorePin } from '../../types';
 
 interface EventDetailModalProps {
@@ -43,6 +44,7 @@ export function EventDetailModal({
   onBookEvent,
   onClose,
 }: EventDetailModalProps) {
+  const authUser = useAppSelector((s) => s.auth.user);
   const [deckIndex, setDeckIndex] = useState(0);
   const [deckDirection, setDeckDirection] = useState<1 | -1>(1);
   const [expandedAbout, setExpandedAbout] = useState(false);
@@ -144,8 +146,8 @@ export function EventDetailModal({
         </div>
 
         <img
-          src={USER_PROFILE.avatar}
-          alt={USER_PROFILE.name}
+          src={authUser?.avatar || logoBlack}
+          alt={authUser?.name || authUser?.username || 'You'}
           className="h-[42px] w-[42px] rounded-full object-cover"
         />
       </div>

@@ -4,12 +4,10 @@
  */
 import { useCallback } from 'react';
 import toast from 'react-hot-toast';
-import {
-  usePublishStudioPostMutation,
-  useSendLiveChatMessageMutation,
-} from '../services/infliqApi';
+import logoBlack from '../assets/logo-black.svg';
+import { reportError } from '../lib/errorHandler';
+import { usePublishStudioPostMutation } from '../services/infliqApi';
 import { emitLiveMessage } from '../services/realtimeChatService';
-import { USER_PROFILE } from '../models/ProfileSettingsModel';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import { prependPost, prependStory } from '../store/slices/feedSlice';
 import { prependShort } from '../store/slices/videosSlice';
@@ -35,23 +33,25 @@ import type { AudioTrack, StudioFilter, StudioMediaItem } from '../types';
 
 export function useCreationController() {
   const dispatch = useAppDispatch();
+  const authUser = useAppSelector((s) => s.auth.user);
   const state = useAppSelector((s) => s.creation);
 
-  const [publishMutation] = usePublishStudioPostMutation();
-  const [sendLiveMutation] = useSendLiveChatMessageMutation();
+  const [publishMutation, { isLoading: isPublishing }] = usePublishStudioPostMutation();
 
-  const publishPost = useCallback(() => {
+  const publishPost = useCallback(async (): Promise<boolean> => {
     const captionText =
       state.caption.trim() || state.overlayText.trim() || `Shared a new ${state.postKind} on INFLIQ`;
     const mediaSrc = state.selectedMedia.src;
+    const authorName = authUser?.name || authUser?.username || 'INFLIQ User';
+    const authorAvatar = authUser?.avatar || logoBlack;
 
     if (state.postKind === 'short') {
       dispatch(
         prependShort({
           id: `sh-${Date.now()}`,
-          creator: USER_PROFILE.name,
-          avatar: USER_PROFILE.avatar,
-          verified: true,
+          creator: authorName,
+          avatar: authorAvatar,
+          verified: Boolean(authUser?.verified),
           image: mediaSrc,
           discImage: mediaSrc,
           caption: captionText,
@@ -67,25 +67,24 @@ export function useCreationController() {
       dispatch(
         prependStory({
           id: `st-${Date.now()}`,
-          name: USER_PROFILE.name,
-          location: state.location || USER_PROFILE.location,
+          name: authorName,
+          location: state.location || authUser?.location || 'Live',
           count: '1 New',
           time: 'Just now',
           image: mediaSrc,
-          avatar: USER_PROFILE.avatar,
-          verified: true,
+          avatar: authorAvatar,
+          verified: Boolean(authUser?.verified),
         })
       );
     } else {
       dispatch(
         prependPost({
           id: `p-${Date.now()}`,
-          author: USER_PROFILE.name,
-          verified: state.postKind === 'verified-voice',
-          avatar: USER_PROFILE.avatar,
+          author: authorName,
+          verified: state.postKind === 'verified-voice' || Boolean(authUser?.verified),
+          avatar: authorAvatar,
           timeAgo: 'Just now',
-          layout: 'four-hero',
-          images: [mediaSrc, mediaSrc, mediaSrc, mediaSrc],
+          images: mediaSrc ? [mediaSrc] : [],
           caption: captionText,
           hashtags: ['#INFLIQ', '#Studio'],
           likes: 1,
@@ -98,16 +97,32 @@ export function useCreationController() {
       );
     }
 
-    dispatch(setPublishedBanner(true));
-    toast.success('Published to your INFLIQ stream!');
-    void publishMutation({
-      postKind: state.postKind,
-      caption: captionText,
-      location: state.location,
-      mediaId: state.selectedMedia.id,
-    });
-    setTimeout(() => dispatch(setPublishedBanner(false)), 2500);
+    const isRealMediaId =
+      Boolean(state.selectedMedia.id) &&
+      !state.selectedMedia.id.startsWith('sm') &&
+      !state.selectedMedia.id.startsWith('upload-');
+
+    try {
+      await publishMutation({
+        postKind: state.postKind,
+        caption: captionText,
+        location: state.location,
+        mediaIds: isRealMediaId ? [state.selectedMedia.id] : [],
+      }).unwrap();
+      dispatch(setPublishedBanner(true));
+      toast.success('Published to your INFLIQ stream!');
+      setTimeout(() => dispatch(setPublishedBanner(false)), 2500);
+      return true;
+    } catch (error) {
+      reportError(error, 'Failed to publish post.');
+      return false;
+    }
   }, [
+    authUser?.avatar,
+    authUser?.location,
+    authUser?.name,
+    authUser?.username,
+    authUser?.verified,
     dispatch,
     publishMutation,
     state.caption,
@@ -123,8 +138,7 @@ export function useCreationController() {
     if (!text) return;
     dispatch(addLiveMessage(text));
     emitLiveMessage(text);
-    void sendLiveMutation({ text });
-  }, [dispatch, sendLiveMutation, state.liveInput]);
+  }, [dispatch, state.liveInput]);
 
   return {
     postTypes: state.postTypes,
@@ -156,6 +170,7 @@ export function useCreationController() {
     location: state.location,
     setLocation: (l: string) => dispatch(setCreationLocation(l)),
     publishedBanner: state.publishedBanner,
+    isPublishing,
     publishPost,
     liveMessages: state.liveMessages,
     liveInput: state.liveInput,

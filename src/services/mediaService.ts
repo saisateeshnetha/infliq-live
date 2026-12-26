@@ -32,3 +32,26 @@ export async function prepareFFmpegProcessor() {
   const ffmpeg = new FFmpeg();
   return ffmpeg;
 }
+
+export function createMediaStreamRecorder(
+  stream: MediaStream,
+  onComplete: (blob: Blob, objectUrl: string) => void
+): MediaRecorder {
+  const chunks: BlobPart[] = [];
+  const mimeType =
+    typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported('video/webm')
+      ? 'video/webm'
+      : '';
+  const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+  recorder.ondataavailable = (event) => {
+    if (event.data && event.data.size > 0) {
+      chunks.push(event.data);
+    }
+  };
+  recorder.onstop = () => {
+    const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+    const url = URL.createObjectURL(blob);
+    onComplete(blob, url);
+  };
+  return recorder;
+}

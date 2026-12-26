@@ -2,16 +2,19 @@
  * @module views/profile/SettingsPanels.tsx
  * User profile and settings view component (SettingsPanels).
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Mail,
   KeyRound,
   ChevronRight,
   Search,
 } from 'lucide-react';
+import logoBlack from '../../assets/logo-black.svg';
 import { FIGMA_ICONS } from '../../models/MediaModel';
+import { uploadFileToS3 } from '../../services/s3UploadService';
 import type { useProfileSettingsController } from '../../controllers/useProfileSettingsController';
 import { refreshAccessToken } from '../../lib/httpClient';
+import { useAppTranslation } from '../../lib/i18n';
 import { isTokenValid } from '../../lib/tokenManager';
 import { registerBrowserPushSubscription } from '../../services/notificationsService';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
@@ -124,13 +127,46 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
   const [openFaqIdx, setOpenFaqIdx] = useState(0);
   const [helpSearch, setHelpSearch] = useState('');
   const [langSearch, setLangSearch] = useState('');
+  const [currentPwd, setCurrentPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+  const [confirmPwd, setConfirmPwd] = useState('');
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const proofInputRef = useRef<HTMLInputElement>(null);
+  const [verFullName, setVerFullName] = useState('');
+  const [verCategory, setVerCategory] = useState('creator');
+  const [verDocType, setVerDocType] = useState('national_id');
+  const [verDocUrl, setVerDocUrl] = useState('');
+  const [verDocName, setVerDocName] = useState('');
+  const [uploadingProof, setUploadingProof] = useState(false);
+  const [followSortMode, setFollowSortMode] = useState<'default' | 'least' | 'most'>('default');
+  const [friendsSubModal, setFriendsSubModal] = useState<'tags' | 'close-friends' | 'blocked' | null>(null);
+  const [tagSetting, setTagSetting] = useState<'everyone' | 'following' | 'none'>('following');
+  const [closeFriendsIds, setCloseFriendsIds] = useState<Record<string, boolean>>({});
+  const [helpTopicDetail, setHelpTopicDetail] = useState<{ title: string; desc: string } | null>(null);
+  const [reportProblemOpen, setReportProblemOpen] = useState(false);
+  const [reportProblemText, setReportProblemText] = useState('');
+  const [aboutDocModal, setAboutDocModal] = useState<{ title: string; body: string } | null>(null);
+  const [toolsSubPanel, setToolsSubPanel] = useState<'activity' | 'saved' | 'account-type' | null>(null);
+  const [accountTypeChoice, setAccountTypeChoice] = useState<'personal' | 'creator' | 'business'>('creator');
+  const [textSize, setTextSize] = useState<'Small' | 'Standard' | 'Large'>('Standard');
+  const { t } = useAppTranslation();
   const dispatch = useAppDispatch();
   const authSession = useAppSelector((s) => s.auth);
 
-  const filteredFollowing = followingList.filter((a) =>
-    a.name.toLowerCase().includes(followSearch.trim().toLowerCase()) ||
-    a.handle.toLowerCase().includes(followSearch.trim().toLowerCase())
-  );
+  const activeFollowSource =
+    followTab === 'Followers' ? ctrl.followersList : followingList;
+  const filteredFollowing = activeFollowSource
+    .filter(
+      (a) =>
+        a.name.toLowerCase().includes(followSearch.trim().toLowerCase()) ||
+        a.handle.toLowerCase().includes(followSearch.trim().toLowerCase())
+    )
+    .sort((a, b) => {
+      if (followSortMode === 'least') return a.name.localeCompare(b.name);
+      if (followSortMode === 'most') return b.name.localeCompare(a.name);
+      return 0;
+    });
 
   const filteredLanguages = languages.filter(
     (l) =>
@@ -194,9 +230,9 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
           <div className="flex items-center justify-between gap-4 border-b border-[#ececf1] pb-5 dark:border-white/10">
             <div className="flex items-center gap-4">
               <img
-                src={userProfile.avatar}
-                alt={userProfile.name}
-                className="h-16 w-16 rounded-full object-cover"
+                src={userProfile.avatar || logoBlack}
+                alt={userProfile.name || userProfile.username || 'Profile'}
+                className="h-16 w-16 rounded-full object-cover bg-[#f2eefd]"
               />
               <div>
                 <p className="text-[14.5px] font-bold text-black dark:text-white">Profile photo</p>
@@ -205,12 +241,34 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
                 </p>
               </div>
             </div>
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                setUploadingAvatar(true);
+                try {
+                  const uploaded = await uploadFileToS3(file);
+                  await ctrl.updateAvatar(uploaded.publicUrl);
+                  showSaved('Profile photo updated');
+                } catch {
+                  showSaved('Could not upload profile photo');
+                } finally {
+                  setUploadingAvatar(false);
+                  e.target.value = '';
+                }
+              }}
+            />
             <button
               type="button"
-              onClick={() => showSaved('Profile photo picker ready')}
-              className="h-[42px] rounded-full border border-[#d0d5dd] px-6 text-[13px] font-semibold text-black transition hover:border-[#5f03ff] dark:border-white/20 dark:text-white cursor-pointer"
+              disabled={uploadingAvatar}
+              onClick={() => avatarInputRef.current?.click()}
+              className="h-[42px] rounded-full border border-[#d0d5dd] px-6 text-[13px] font-semibold text-black transition hover:border-[#5f03ff] disabled:opacity-50 dark:border-white/20 dark:text-white cursor-pointer"
             >
-              Change photo
+              {uploadingAvatar ? 'Uploading...' : 'Change photo'}
             </button>
           </div>
 
@@ -269,7 +327,17 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
           <div className="flex justify-end gap-3 border-t border-[#ececf1] pt-5 dark:border-white/10">
             <button
               type="button"
-              onClick={() => showSaved('Changes discarded')}
+              onClick={() => {
+                setPersonalForm({
+                  name: userProfile.name || '',
+                  username: (userProfile.username || '').replace(/^@/, ''),
+                  email: personalForm.email,
+                  phone: personalForm.phone,
+                  location: userProfile.location || '',
+                  bio: userProfile.bio || '',
+                });
+                showSaved('Changes reverted');
+              }}
               className="h-[44px] rounded-full border border-[#d0d5dd] px-8 text-[13px] font-semibold text-black dark:border-white/20 dark:text-white cursor-pointer"
             >
               Cancel
@@ -301,9 +369,9 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
             <div className="space-y-4">
               <h2 className="text-[16px] font-bold text-black dark:text-white">Change password</h2>
               {[
-                { label: 'Current password', ph: 'Enter current password' },
-                { label: 'New password', ph: 'Create a new password' },
-                { label: 'Confirm new password', ph: 'Re-enter new password' },
+                { label: 'Current password', ph: 'Enter current password', val: currentPwd, set: setCurrentPwd },
+                { label: 'New password', ph: 'Create a new password', val: newPwd, set: setNewPwd },
+                { label: 'Confirm new password', ph: 'Re-enter new password', val: confirmPwd, set: setConfirmPwd },
               ].map((item) => (
                 <label key={item.label} className="block">
                   <span className="text-[13px] font-semibold text-black dark:text-white">
@@ -313,6 +381,8 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
                     <KeyRound className="h-4 w-4 text-[#475467] dark:text-slate-400" />
                     <input
                       type="password"
+                      value={item.val}
+                      onChange={(e) => item.set(e.target.value)}
                       placeholder={item.ph}
                       className="w-full bg-transparent text-[13.5px] outline-none placeholder:text-[#737373]"
                     />
@@ -325,7 +395,21 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
               <div className="flex items-center gap-5 pt-1">
                 <button
                   type="button"
-                  onClick={() => showSaved('Password updated successfully')}
+                  onClick={async () => {
+                    if (!currentPwd || !newPwd || newPwd !== confirmPwd) {
+                      showSaved('Please enter matching passwords');
+                      return;
+                    }
+                    try {
+                      await ctrl.changePassword(currentPwd, newPwd).unwrap();
+                      setCurrentPwd('');
+                      setNewPwd('');
+                      setConfirmPwd('');
+                      showSaved('Password updated successfully');
+                    } catch {
+                      showSaved('Failed to update password');
+                    }
+                  }}
                   className="h-[44px] rounded-[12px] bg-[#5f03ff] px-7 text-[13px] font-semibold text-white hover:bg-[#4900cc] cursor-pointer"
                 >
                   Update password
@@ -363,7 +447,7 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
                 </p>
                 <button
                   type="button"
-                  onClick={() => showSaved('Recovery options verified')}
+                  onClick={() => setSettingsSection('personal-info')}
                   className="mt-4 h-[42px] rounded-full border border-[#d0d5dd] px-7 text-[13px] font-semibold text-black hover:border-[#5f03ff] dark:border-white/20 dark:text-white cursor-pointer"
                 >
                   Review details
@@ -373,12 +457,28 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
           </div>
 
           <div className="border-t border-[#ececf1] pt-5 dark:border-white/10">
-            <h2 className="text-[16px] font-bold text-black dark:text-white">
-              Where you’re logged in
-            </h2>
-            <p className="mt-0.5 text-[12px] text-[#737373] dark:text-slate-400">
-              Review devices and JWT session status for your account.
-            </p>
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-[16px] font-bold text-black dark:text-white">
+                  Where you’re logged in
+                </h2>
+                <p className="mt-0.5 text-[12px] text-[#737373] dark:text-slate-400">
+                  Review active device sessions for your account.
+                </p>
+              </div>
+              {ctrl.sessions.length > 1 && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await ctrl.revokeAllOtherSessions();
+                    showSaved('Signed out all other sessions');
+                  }}
+                  className="text-xs font-semibold text-[#e11d48] hover:underline cursor-pointer"
+                >
+                  Sign out other devices
+                </button>
+              )}
+            </div>
             <NavRow
               title="This browser"
               subtitle={
@@ -396,6 +496,21 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
                 }
               }}
             />
+            {(ctrl.sessions as Array<{ id: string; device_name?: string; ip_address?: string; last_active_at?: string }>).map(
+              (sess) => (
+                <NavRow
+                  key={sess.id}
+                  title={sess.device_name || 'Device session'}
+                  subtitle={`${sess.ip_address || 'IP'} · Last active ${
+                    sess.last_active_at ? new Date(sess.last_active_at).toLocaleString() : 'recently'
+                  } (click to revoke)`}
+                  onClick={async () => {
+                    await ctrl.revokeSession(sess.id);
+                    showSaved('Session revoked');
+                  }}
+                />
+              )
+            )}
           </div>
         </div>
       )}
@@ -504,19 +619,65 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
           <div>
             <NavRow
               title="Tags and mentions"
-              subtitle="People you follow · Manually approve tags"
-              onClick={() => showSaved('Tag approval preferences opened')}
+              subtitle={`Currently: ${tagSetting === 'everyone' ? 'Everyone' : tagSetting === 'following' ? 'People you follow' : 'No one'}`}
+              onClick={() => setFriendsSubModal((m) => (m === 'tags' ? null : 'tags'))}
             />
+            {friendsSubModal === 'tags' && (
+              <div className="my-2 flex flex-wrap gap-2 rounded-[12px] bg-[#f7f7fa] p-3.5 dark:bg-[#1e1d30]">
+                {(['everyone', 'following', 'none'] as const).map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    onClick={() => {
+                      setTagSetting(opt);
+                      showSaved(`Tags & mentions set to ${opt}`);
+                    }}
+                    className={`rounded-full px-4 py-1.5 text-xs font-semibold cursor-pointer ${
+                      tagSetting === opt
+                        ? 'bg-[#5f03ff] text-white'
+                        : 'bg-white text-black border border-black/10 dark:bg-[#141226] dark:text-white dark:border-white/15'
+                    }`}
+                  >
+                    {opt === 'everyone' ? 'Everyone' : opt === 'following' ? 'People you follow' : 'No one'}
+                  </button>
+                ))}
+              </div>
+            )}
             <NavRow
               title="Close friends"
-              subtitle="Choose who sees posts shared with close friends"
-              onClick={() => showSaved('Close friends list ready')}
+              subtitle={`${Object.values(closeFriendsIds).filter(Boolean).length} selected`}
+              onClick={() => setFriendsSubModal((m) => (m === 'close-friends' ? null : 'close-friends'))}
             />
+            {friendsSubModal === 'close-friends' && (
+              <div className="my-2 space-y-2 rounded-[12px] bg-[#f7f7fa] p-3.5 dark:bg-[#1e1d30]">
+                {followingList.length === 0 ? (
+                  <p className="text-xs text-[#737373]">Follow people first to add them to Close Friends.</p>
+                ) : (
+                  followingList.map((acc) => (
+                    <label key={acc.id} className="flex items-center justify-between text-xs cursor-pointer">
+                      <span className="font-semibold text-black dark:text-white">{acc.name} ({acc.handle})</span>
+                      <input
+                        type="checkbox"
+                        checked={!!closeFriendsIds[acc.id]}
+                        onChange={() =>
+                          setCloseFriendsIds((prev) => ({ ...prev, [acc.id]: !prev[acc.id] }))
+                        }
+                      />
+                    </label>
+                  ))
+                )}
+              </div>
+            )}
             <NavRow
               title="Blocked and restricted accounts"
               subtitle="Review the accounts you've blocked or restricted"
-              onClick={() => showSaved('No blocked accounts')}
+              onClick={() => setFriendsSubModal((m) => (m === 'blocked' ? null : 'blocked'))}
             />
+            {friendsSubModal === 'blocked' && (
+              <div className="my-2 rounded-[12px] bg-[#f7f7fa] p-3.5 text-xs text-[#737373] dark:bg-[#1e1d30] dark:text-slate-300">
+                You have not blocked or restricted any accounts.
+              </div>
+            )}
           </div>
           <p className="text-[12px] text-[#737373] dark:text-slate-400">
             You&apos;re in control. These preferences can be changed at any time.
@@ -574,10 +735,17 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
 
             <button
               type="button"
-              onClick={() => showSaved('Sorted by default order')}
+              onClick={() => {
+                setFollowSortMode('default');
+                showSaved('Sorted by default order');
+              }}
               className="h-[40px] rounded-full border border-[#d0d5dd] px-6 text-[13px] font-semibold text-black dark:border-white/20 dark:text-white cursor-pointer"
             >
-              Default order
+              {followSortMode === 'default'
+                ? 'Default order'
+                : followSortMode === 'least'
+                  ? 'A → Z'
+                  : 'Z → A'}
             </button>
           </div>
 
@@ -585,12 +753,18 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
             <NavRow
               title="Least interacted with"
               subtitle="Review accounts you haven't connected with recently"
-              onClick={() => showSaved('Filtered least interacted accounts')}
+              onClick={() => {
+                setFollowSortMode('least');
+                showSaved('Sorted least interacted accounts');
+              }}
             />
             <NavRow
               title="Most shown in feed"
               subtitle="See which accounts appear most often in your feed"
-              onClick={() => showSaved('Filtered top accounts in feed')}
+              onClick={() => {
+                setFollowSortMode('most');
+                showSaved('Sorted top accounts in feed');
+              }}
             />
           </div>
 
@@ -751,7 +925,14 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
                 title: 'Your information',
                 desc: 'Understand your data, permissions and account preferences.',
               },
-            ].map((topic) => (
+            ]
+              .filter(
+                (t) =>
+                  !helpSearch.trim() ||
+                  t.title.toLowerCase().includes(helpSearch.trim().toLowerCase()) ||
+                  t.desc.toLowerCase().includes(helpSearch.trim().toLowerCase())
+              )
+              .map((topic) => (
               <div
                 key={topic.title}
                 className="flex flex-col justify-between rounded-[16px] border border-[#e5e5ea] bg-white p-6 dark:border-white/10 dark:bg-[#1e1d30]"
@@ -766,7 +947,7 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
                 </div>
                 <button
                   type="button"
-                  onClick={() => showSaved(`Opened ${topic.title}`)}
+                  onClick={() => setHelpTopicDetail(topic)}
                   className="mt-6 text-left text-[13px] font-medium text-[#5f03ff] hover:underline dark:text-[#b794ff] cursor-pointer"
                 >
                   Explore topic
@@ -774,6 +955,26 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
               </div>
             ))}
           </div>
+
+          {helpTopicDetail && (
+            <div className="rounded-[16px] border border-[#5f03ff]/30 bg-[#f2eefd]/70 p-5 dark:bg-[#5f03ff]/15">
+              <div className="flex items-center justify-between">
+                <p className="text-[15px] font-bold text-black dark:text-white">
+                  {helpTopicDetail.title}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setHelpTopicDetail(null)}
+                  className="text-xs font-semibold text-[#5f03ff] dark:text-[#b794ff] cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              <p className="mt-2 text-[13px] text-[#444] dark:text-slate-300">
+                {helpTopicDetail.desc} Use Settings &gt; Password &amp; Security or Friends &amp; Social to adjust these controls immediately.
+              </p>
+            </div>
+          )}
 
           <div className="border-t border-[#ececf1] pt-5 dark:border-white/10">
             <div className="flex flex-wrap items-center justify-between gap-4 pb-4">
@@ -787,16 +988,42 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
               </div>
               <button
                 type="button"
-                onClick={() => showSaved('Problem report submitted — thank you!')}
+                onClick={() => setReportProblemOpen((o) => !o)}
                 className="h-[44px] rounded-[12px] bg-[#5f03ff] px-7 text-[13px] font-semibold text-white hover:bg-[#4900cc] cursor-pointer"
               >
-                Report a problem
+                {reportProblemOpen ? 'Cancel' : 'Report a problem'}
               </button>
             </div>
+            {reportProblemOpen && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!reportProblemText.trim()) return;
+                  setReportProblemText('');
+                  setReportProblemOpen(false);
+                  showSaved('Problem report submitted — thank you!');
+                }}
+                className="mb-4 space-y-3 rounded-[14px] border border-[#e5e5ea] bg-[#fafafa] p-4 dark:border-white/10 dark:bg-[#1e1d30]"
+              >
+                <textarea
+                  rows={3}
+                  value={reportProblemText}
+                  onChange={(e) => setReportProblemText(e.target.value)}
+                  placeholder="Describe what happened..."
+                  className="w-full rounded-[12px] border border-[#d0d5dd] bg-white p-3 text-xs outline-none focus:border-[#5f03ff] dark:border-white/15 dark:bg-[#141226] dark:text-white"
+                />
+                <button
+                  type="submit"
+                  className="h-9 rounded-[10px] bg-[#5f03ff] px-5 text-xs font-semibold text-white hover:bg-[#4900cc] cursor-pointer"
+                >
+                  Submit report
+                </button>
+              </form>
+            )}
             <NavRow
               title="Your support requests"
               subtitle="View the status of reports and conversations with support"
-              onClick={() => showSaved('No open support tickets')}
+              onClick={() => showSaved('All support requests are up to date')}
             />
           </div>
         </div>
@@ -845,10 +1072,33 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
                 key={t}
                 title={t}
                 subtitle={s}
-                onClick={() => showSaved(`Viewing ${t}`)}
+                onClick={() =>
+                  setAboutDocModal({
+                    title: t,
+                    body: `${s}. INFLIQ is committed to transparent creator safety, encrypted account security, and user-controlled privacy settings.`,
+                  })
+                }
               />
             ))}
           </div>
+
+          {aboutDocModal && (
+            <div className="rounded-[16px] border border-black/10 bg-[#fafafa] p-5 dark:border-white/10 dark:bg-[#1e1d30]">
+              <div className="flex items-center justify-between">
+                <p className="text-[15px] font-bold text-black dark:text-white">{aboutDocModal.title}</p>
+                <button
+                  type="button"
+                  onClick={() => setAboutDocModal(null)}
+                  className="text-xs font-semibold text-[#5f03ff] dark:text-[#b794ff] cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+              <p className="mt-2 text-[13px] leading-relaxed text-[#555] dark:text-slate-300">
+                {aboutDocModal.body}
+              </p>
+            </div>
+          )}
 
           <p className="pt-2 text-[12px] text-[#737373] dark:text-slate-400">INFLIQ for web</p>
         </div>
@@ -887,9 +1137,21 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
 
           <div className="divide-y divide-[#ececf1] dark:divide-white/10">
             {[
-              ['01', 'Complete your profile', 'Use a clear profile photo, your name and an up-to-date bio.'],
-              ['02', 'Keep your account secure', 'Turn on two-factor authentication and confirm your contact details.'],
-              ['03', 'Confirm your identity', 'Be ready to provide identification that matches your account.'],
+              [
+                '01',
+                'Complete your profile',
+                ctrl.verificationStatus?.checklist?.profileCompleted
+                  ? 'Completed — profile name, photo, and bio are set.'
+                  : 'Use a clear profile photo, your name and an up-to-date bio.',
+              ],
+              [
+                '02',
+                'Keep your account secure',
+                ctrl.verificationStatus?.checklist?.securityEnabled
+                  ? 'Completed — security verification is active.'
+                  : 'Turn on two-factor authentication and confirm your contact details.',
+              ],
+              ['03', 'Confirm your identity', 'Upload a government-issued ID or official business proof below.'],
             ].map(([num, title, desc]) => (
               <div key={num} className="flex items-start gap-6 py-4">
                 <span className="text-[15px] font-bold text-[#5f03ff] dark:text-[#b794ff]">{num}</span>
@@ -899,6 +1161,100 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Proof Upload Application Form */}
+          <div className="space-y-4 rounded-[18px] border border-[#ececf1] bg-[#fafafa] p-5 dark:border-white/10 dark:bg-[#1e1d30]">
+            <h3 className="text-[15px] font-bold text-black dark:text-white">
+              Submit Identity Proof
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <label className="block">
+                <span className="text-[12.5px] font-semibold text-black dark:text-white">
+                  Full legal name
+                </span>
+                <input
+                  type="text"
+                  value={verFullName || personalForm.name}
+                  onChange={(e) => setVerFullName(e.target.value)}
+                  placeholder="As shown on your ID"
+                  className="mt-1.5 h-[46px] w-full rounded-[12px] border border-[#d0d5dd] bg-white px-3.5 text-[13px] outline-none focus:border-[#5f03ff] dark:border-white/15 dark:bg-[#141226] dark:text-white"
+                />
+              </label>
+
+              <label className="block">
+                <span className="text-[12.5px] font-semibold text-black dark:text-white">
+                  Category
+                </span>
+                <select
+                  value={verCategory}
+                  onChange={(e) => setVerCategory(e.target.value)}
+                  className="mt-1.5 h-[46px] w-full rounded-[12px] border border-[#d0d5dd] bg-white px-3.5 text-[13px] outline-none focus:border-[#5f03ff] dark:border-white/15 dark:bg-[#141226] dark:text-white"
+                >
+                  <option value="creator">Creator / Influencer</option>
+                  <option value="public_figure">Public Figure</option>
+                  <option value="brand">Brand / Business</option>
+                  <option value="journalist">Journalist / Media</option>
+                  <option value="organization">Organization</option>
+                </select>
+              </label>
+
+              <label className="block">
+                <span className="text-[12.5px] font-semibold text-black dark:text-white">
+                  Document type
+                </span>
+                <select
+                  value={verDocType}
+                  onChange={(e) => setVerDocType(e.target.value)}
+                  className="mt-1.5 h-[46px] w-full rounded-[12px] border border-[#d0d5dd] bg-white px-3.5 text-[13px] outline-none focus:border-[#5f03ff] dark:border-white/15 dark:bg-[#141226] dark:text-white"
+                >
+                  <option value="national_id">National ID</option>
+                  <option value="passport">Passport</option>
+                  <option value="drivers_license">Driver&apos;s License</option>
+                  <option value="business_registration">Business Registration</option>
+                </select>
+              </label>
+
+              <div>
+                <span className="text-[12.5px] font-semibold text-black dark:text-white">
+                  Upload ID / Proof document
+                </span>
+                <input
+                  ref={proofInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,application/pdf"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setUploadingProof(true);
+                    try {
+                      const uploaded = await uploadFileToS3(file);
+                      setVerDocUrl(uploaded.publicUrl);
+                      setVerDocName(file.name);
+                      showSaved('Proof document uploaded');
+                    } catch {
+                      showSaved('Proof upload failed');
+                    } finally {
+                      setUploadingProof(false);
+                      e.target.value = '';
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={uploadingProof}
+                  onClick={() => proofInputRef.current?.click()}
+                  className="mt-1.5 flex h-[46px] w-full items-center justify-center rounded-[12px] border border-dashed border-[#5f03ff]/60 bg-[#f2eefd]/60 px-4 text-[13px] font-semibold text-[#5f03ff] transition hover:bg-[#f2eefd] disabled:opacity-50 dark:bg-[#5f03ff]/15 dark:text-[#b794ff] cursor-pointer"
+                >
+                  {uploadingProof
+                    ? 'Uploading proof...'
+                    : verDocName
+                      ? `Uploaded: ${verDocName}`
+                      : 'Choose ID / Proof file'}
+                </button>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
@@ -921,10 +1277,34 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
               </button>
               <button
                 type="button"
-                onClick={() => showSaved('Verification request submitted')}
-                className="h-[44px] rounded-[12px] bg-[#5f03ff] px-7 text-[13px] font-semibold text-white hover:bg-[#4900cc] cursor-pointer"
+                disabled={Boolean(ctrl.verificationStatus?.isVerified) || uploadingProof}
+                onClick={async () => {
+                  const fullName = (verFullName || personalForm.name).trim();
+                  if (!fullName) {
+                    showSaved('Enter your full legal name first');
+                    return;
+                  }
+                  if (!verDocUrl) {
+                    showSaved('Please upload an ID or proof document first');
+                    return;
+                  }
+                  try {
+                    await ctrl
+                      .submitVerification({
+                        fullName,
+                        category: verCategory,
+                        documentType: verDocType,
+                        documentUrl: verDocUrl,
+                      })
+                      .unwrap();
+                    showSaved('Verification request submitted');
+                  } catch {
+                    showSaved('Verification request failed');
+                  }
+                }}
+                className="h-[44px] rounded-[12px] bg-[#5f03ff] px-7 text-[13px] font-semibold text-white hover:bg-[#4900cc] disabled:opacity-60 cursor-pointer"
               >
-                Request verification
+                {ctrl.verificationStatus?.isVerified ? 'Verified' : 'Request verification'}
               </button>
             </div>
           </div>
@@ -946,20 +1326,73 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
           <h2 className="text-[16px] font-bold text-black dark:text-white">Your account tools</h2>
 
           <div>
-            {[
-              ['Your activity', 'Review posts, comments, likes and time spent on INFLIQ'],
-              ['Saved and archived content', 'Revisit saved posts and manage content in your archive'],
-              ['Download your information', 'Request a copy of the information linked to your account'],
-              ['Apps and websites', 'Review third-party services connected to your account'],
-              ['Account type and creator tools', 'Explore professional settings and manage your account type'],
-            ].map(([t, s]) => (
-              <NavRow
-                key={t}
-                title={t}
-                subtitle={s}
-                onClick={() => showSaved(`Opened ${t}`)}
-              />
-            ))}
+            <NavRow
+              title="Your activity"
+              subtitle={`${ctrl.myPosts.length} published posts · ${ctrl.followingList.length} following`}
+              onClick={() => setToolsSubPanel((p) => (p === 'activity' ? null : 'activity'))}
+            />
+            {toolsSubPanel === 'activity' && (
+              <div className="my-2 rounded-[14px] bg-[#f7f7fa] p-4 text-xs text-[#444] dark:bg-[#1e1d30] dark:text-slate-300">
+                Posts created: <span className="font-bold">{ctrl.myPosts.length}</span> · Saved items:{' '}
+                <span className="font-bold">{ctrl.savedPosts.length}</span> · Followers:{' '}
+                <span className="font-bold">{userProfile.stats.followers}</span>
+              </div>
+            )}
+            <NavRow
+              title="Saved and archived content"
+              subtitle={`${ctrl.savedPosts.length} saved posts`}
+              onClick={() => setToolsSubPanel((p) => (p === 'saved' ? null : 'saved'))}
+            />
+            {toolsSubPanel === 'saved' && (
+              <div className="my-2 rounded-[14px] bg-[#f7f7fa] p-4 text-xs text-[#444] dark:bg-[#1e1d30] dark:text-slate-300">
+                {ctrl.savedPosts.length === 0
+                  ? 'No saved posts yet. Bookmark posts from the Feed to access them here.'
+                  : `You have ${ctrl.savedPosts.length} saved post(s) synced with your account.`}
+              </div>
+            )}
+            <NavRow
+              title="Download your information"
+              subtitle="Request a copy of the information linked to your account"
+              onClick={async () => {
+                try {
+                  await ctrl.requestDataExport().unwrap();
+                  showSaved('Data export requested');
+                } catch {
+                  showSaved('Data export request failed');
+                }
+              }}
+            />
+            <NavRow
+              title="Account type and creator tools"
+              subtitle={`Current: ${accountTypeChoice} account`}
+              onClick={() => setToolsSubPanel((p) => (p === 'account-type' ? null : 'account-type'))}
+            />
+            {toolsSubPanel === 'account-type' && (
+              <div className="my-2 flex flex-wrap gap-2 rounded-[14px] bg-[#f7f7fa] p-4 dark:bg-[#1e1d30]">
+                {(['personal', 'creator', 'business'] as const).map((kind) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    onClick={async () => {
+                      setAccountTypeChoice(kind);
+                      try {
+                        await ctrl.updateAccountType(kind).unwrap();
+                        showSaved(`Switched to ${kind} account`);
+                      } catch {
+                        showSaved('Could not update account type');
+                      }
+                    }}
+                    className={`rounded-full px-4 py-1.5 text-xs font-semibold capitalize cursor-pointer ${
+                      accountTypeChoice === kind
+                        ? 'bg-[#5f03ff] text-white'
+                        : 'bg-white text-black border border-black/10 dark:bg-[#141226] dark:text-white dark:border-white/15'
+                    }`}
+                  >
+                    {kind}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           <h2 className="pt-4 text-[16px] font-bold text-black dark:text-white">
@@ -969,7 +1402,14 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
             title="Deactivation or deletion"
             subtitle="Temporarily deactivate your account or permanently delete it"
             danger
-            onClick={() => showSaved('Account deactivation options loaded')}
+            onClick={async () => {
+              try {
+                await ctrl.deactivateAccount('User requested deactivation').unwrap();
+                showSaved('Account deactivation submitted');
+              } catch {
+                showSaved('Account deactivation failed');
+              }
+            }}
           />
         </div>
       )}
@@ -979,10 +1419,10 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
         <div className="space-y-5">
           <div className="border-b border-[#ececf1] pb-4 dark:border-white/10">
             <h1 className="text-[28px] sm:text-[32px] font-bold tracking-tight text-black dark:text-white">
-              Language
+              {t('settings.language', 'Language')}
             </h1>
             <p className="mt-1 text-[13px] text-[#737373] dark:text-slate-400">
-              Choose the language used for menus, buttons and notifications.
+              {t('settings.language-sub', 'Choose the language used for menus, buttons and notifications.')}
             </p>
           </div>
 
@@ -992,12 +1432,14 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
               type="text"
               value={langSearch}
               onChange={(e) => setLangSearch(e.target.value)}
-              placeholder="Search languages"
+              placeholder={t('settings.searchLanguages', 'Search languages')}
               className="w-full bg-transparent text-[13.5px] outline-none placeholder:text-[#737373]"
             />
           </label>
 
-          <h2 className="text-[16px] font-bold text-black dark:text-white">App language</h2>
+          <h2 className="text-[16px] font-bold text-black dark:text-white">
+            {t('settings.appLanguage', 'App language')}
+          </h2>
 
           <div className="divide-y divide-[#ececf1] dark:divide-white/10">
             {filteredLanguages.map((lang) => {
@@ -1032,7 +1474,7 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
                   </div>
                   {active && (
                     <span className="text-[13px] font-semibold text-[#5f03ff] dark:text-[#b794ff]">
-                      Selected
+                      {t('common.selected', 'Selected')}
                     </span>
                   )}
                 </button>
@@ -1041,7 +1483,7 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
           </div>
 
           <p className="pt-2 text-[12px] text-[#737373] dark:text-slate-400">
-            This changes the app language, not the language of posts in your feed.
+            {t('settings.languageNote', 'This changes the app language, not the language of posts in your feed.')}
           </p>
         </div>
       )}
@@ -1069,8 +1511,17 @@ export function SettingsPanels({ ctrl, isDark }: SettingsPanelsProps) {
           />
           <NavRow
             title="Text size"
-            subtitle="Standard · Adjust the size of text in the app"
-            onClick={() => showSaved('Text size options: Standard (Default)')}
+            subtitle={`${textSize} · Click to cycle text size`}
+            onClick={() => {
+              const order: Array<'Small' | 'Standard' | 'Large'> = ['Small', 'Standard', 'Large'];
+              const next = order[(order.indexOf(textSize) + 1) % order.length];
+              setTextSize(next);
+              if (typeof document !== 'undefined') {
+                document.documentElement.style.fontSize =
+                  next === 'Small' ? '14px' : next === 'Large' ? '18px' : '16px';
+              }
+              showSaved(`Text size set to ${next}`);
+            }}
           />
 
           <h2 className="pt-4 text-[16px] font-bold text-black dark:text-white">

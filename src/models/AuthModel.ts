@@ -26,7 +26,7 @@ export const FOOTER_LINKS: FooterLink[] = [
 ];
 
 export const INITIAL_AUTH_STATE = {
-  identifier: 'Michel.jordan@mail.com',
-  password: '••••••••••',
+  identifier: '',
+  password: '',
   rememberMe: true,
 };
